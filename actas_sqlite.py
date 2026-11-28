@@ -77,7 +77,6 @@ def retrieve_data_with_query(conn, query: str) -> list:
     return rows
 
 # AQUI VAN LAS OTRAS PETICIONES
-
 # INICIO
 def normalizar_url(url: str) -> str:
     """Return a canonical URL for matching and storage."""
@@ -142,6 +141,30 @@ def insertar_pdfs_descargados(conn, lista):
     for documento in lista:
         query_hash = "SELECT hash_sha256 FROM ARCHIVO WHERE hash_sha256 = ?"
         resultado_hash = retrieve_data_with_query(conn, query_hash, (documento["hash_sha256"],))
+
+        if resultado_hash:
+            print(f"El archivo con hash {documento['hash_sha256']} ya aparece en la base de datos.")
+            continue
+        
+        query_url = "SELECT url_id FROM URL WHERE url_pegado = ?"
+        resultado_url = retrieve_data_with_query(conn, query_url, (documento["url_pegado"],))
+        url_id = resultado_url[0]["url_id"]
+
+        datos_archivo = {
+            "url_id": url_id,
+            "texto_enlace": documento["texto_enlace"],
+            "url_encontrado": documento["url_encontrado"],
+            "ruta_local": documento["ruta_local"],
+            "hash_sha256": documento["hash_sha256"]
+        }
+
+        insert_data(conn, "ARCHIVO", datos_archivo)
+
+# INSERTAR PAGINAS
+def insertar_paginas(conn, lista):
+    for documento in lista:
+        query_ruta = "SELECT ruta FROM ARCHIVO WHERE ruta = ?"
+        resultado_hash = retrieve_data_with_query(conn, query_ruta, (documento["ruta"],))
 
         if resultado_hash:
             print(f"El archivo con hash {documento['hash_sha256']} ya aparece en la base de datos.")

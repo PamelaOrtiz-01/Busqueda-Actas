@@ -32,7 +32,12 @@ def crear_indice():
             ruta = os.path.join(CARPETA_PDF, archivo)            
             lista_paginas = extract_text_from_pdf (ruta)
             paginas_limpias = limpiar_texto(lista_paginas)
-            indice.append([ruta, paginas_limpias])
+            indice.append(
+                {
+                "ruta": ruta, 
+                "paginas": paginas_limpias
+                }
+            )
             print("Indexando:", archivo)
             
     print("\nIndexación terminada.")
