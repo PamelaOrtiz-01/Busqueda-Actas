@@ -11,11 +11,6 @@ CREATE TABLE AUTOR (
     nombre TEXT UNIQUE
 );
 
-CREATE TABLE FECHA (
-    fecha_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    fecha_publicacion TEXT UNIQUE
-);
-
 CREATE TABLE CARPETA (
     carpeta_id INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre TEXT NOT NULL UNIQUE
@@ -24,16 +19,11 @@ CREATE TABLE CARPETA (
 CREATE TABLE ARCHIVO (
     archivo_id INTEGER PRIMARY KEY AUTOINCREMENT,
     url_id INTEGER NOT NULL,
-    fecha_id INTEGER NOT NULL,
     texto_enlace TEXT,
     url_encontrado TEXT NOT NULL,
     ruta_local TEXT,
-    nombre_original TEXT,
-    nombre_almacenado TEXT,
     hash_sha256 TEXT UNIQUE,
-    titulo TEXT,
-    FOREIGN KEY (url_id) REFERENCES URL(url_id),
-    FOREIGN KEY (fecha_id) REFERENCES FECHA(fecha_id)
+    FOREIGN KEY (url_id) REFERENCES URL(url_id)
 );
 
 CREATE TABLE ARCHIVO_AUTOR (
@@ -42,6 +32,14 @@ CREATE TABLE ARCHIVO_AUTOR (
     PRIMARY KEY (archivo_id, autor_id),
     FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id),
     FOREIGN KEY (autor_id) REFERENCES AUTOR(autor_id)
+);
+
+CREATE TABLE ARCHIVO_DETALLES (
+    detalle_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    archivo_id INTEGER NOT NULL UNIQUE,
+    fecha_publicacion TEXT,
+    titulo TEXT,
+    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
 );
 
 CREATE TABLE PAGINAS (

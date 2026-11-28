@@ -115,20 +115,9 @@ def normalizar_url(url: str) -> str:
     return canonical
 
 def insertar_url(conn, url: str):
-    """Return the URL ID, inserting the URL once under its canonical value."""
-    canonical_url = normalizar_url(url)
+    """Inserta y devuelve el ID de una URL."""
     cur = conn.cursor()
-
-    # Match against legacy rows too, even if they used a different scheme/host form.
-    cur.execute("SELECT url_id, url_pegado FROM URL")
-    for url_id, stored_url in cur.fetchall():
-        if normalizar_url(stored_url) == canonical_url:
-            return url_id
-
-    cur.execute(
-        "INSERT INTO URL (fecha_registro, url_pegado) VALUES (?, ?)",
-        (date.today().isoformat(), canonical_url),
-    )
+    cur.execute("INSERT INTO URL (fecha_registro, url_pegado) VALUES (?, ?)", (date.today().isoformat(), url),)
     conn.commit()
     return cur.lastrowid
 
@@ -147,6 +136,30 @@ def ver_ultimos_archivos (conn) -> list:
     LIMIT 3;
     """
     return retrieve_data_with_query(conn, query_vad)
+
+# INSERTAR PDFS DESCARGADOS A LA BASE DE DATOS
+def insertar_pdfs_descargados(conn, lista):
+    for documento in lista:
+        query_hash = "SELECT hash_sha256 FROM ARCHIVO WHERE hash_sha256 = ?"
+        resultado_hash = retrieve_data_with_query(conn, query_hash, (documento["hash_sha256"],))
+
+        if resultado_hash:
+            print(f"El archivo con hash {documento['hash_sha256']} ya aparece en la base de datos.")
+            continue
+        
+        query_url = "SELECT url_id FROM URL WHERE url_pegado = ?"
+        resultado_url = retrieve_data_with_query(conn, query_url, (documento["url_pegado"],))
+        url_id = resultado_url[0]["url_id"]
+
+        datos_archivo = {
+            "url_id": url_id,
+            "texto_enlace": documento["texto_enlace"],
+            "url_encontrado": documento["url_encontrado"],
+            "ruta_local": documento["ruta_local"],
+            "hash_sha256": documento["hash_sha256"]
+        }
+
+        insert_data(conn, "ARCHIVO", datos_archivo)
 
 # ARCHIVOS DISPONIBLES
 def contar_total_archivos (conn) -> int:

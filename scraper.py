@@ -5,6 +5,7 @@ import os
 import hashlib
 
 CARPETA_PDF = "pdfs"
+lista_pdfs_descargados = []
 def calcular_hash(contenido):
     return hashlib.sha256(contenido).hexdigest()
 
@@ -35,7 +36,7 @@ def buscar_pdfs(url):
         print("Error al consultar la pagina:", error)
         return []
 
-def descargar_pdfs(enlaces):
+def descargar_pdfs(enlaces, url):
     os.makedirs(CARPETA_PDF, exist_ok=True)
     hashes_existentes = {}
 
@@ -97,6 +98,16 @@ def descargar_pdfs(enlaces):
                 archivo.write(contenido)
 
             hashes_existentes[hash_nuevo] = nombre
+            
+            pdf_descargado = {
+                "url_pegado": url,
+                "texto_enlace": documento['texto_enlace'],
+                "url_encontrado": enlace,
+                "ruta_local": ruta,
+                "hash_sha256": hash_nuevo  
+            }
+            
+            lista_pdfs_descargados.append(pdf_descargado)
 
             print("PDF descargado correctamente:", nombre)
 
@@ -122,7 +133,7 @@ def main():
     print("\nDocumentos encontrados:", len(enlaces))
 
     if enlaces:
-        descargar_pdfs(enlaces)
+        descargar_pdfs(enlaces, url)
     else:
         print("No se encontraron documentos PDF.")
 
