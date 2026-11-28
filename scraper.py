@@ -14,6 +14,7 @@ def buscar_pdfs(url):
         respuesta.raise_for_status()
         soup = BeautifulSoup(respuesta.text, "html.parser")
         enlaces_pdf = []
+        urls_encontradas = set()
 
         for enlace in soup.find_all("a", href=True):
 
@@ -21,9 +22,12 @@ def buscar_pdfs(url):
 
             ruta = urlparse(enlace_completo).path.lower()
 
-            if ruta.endswith(".pdf"):
-                if enlace_completo not in enlaces_pdf:
-                    enlaces_pdf.append(enlace_completo)
+            if ruta.endswith(".pdf") and enlace_completo not in urls_encontradas:
+                enlaces_pdf.append({
+                    "texto_enlace": enlace.get_text(" ", strip=True),
+                    "url_encontrado": enlace_completo,
+                })
+                urls_encontradas.add(enlace_completo)
 
         return enlaces_pdf
 
@@ -48,7 +52,8 @@ def descargar_pdfs(enlaces):
 
             hashes_existentes[hash_archivo] = nombre_archivo
 
-    for enlace in enlaces:
+    for documento in enlaces:
+        enlace = documento["url_encontrado"]
         try:
             respuesta = requests.get(enlace, timeout=30)
             respuesta.raise_for_status()
