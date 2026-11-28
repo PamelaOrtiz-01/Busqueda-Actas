@@ -11,7 +11,8 @@ def extract_text_from_pdf(pdf_path):
         pdf_path (str): Path to the PDF file.
     """
     # Initialize an empty string to hold the extracted text
-    extracted_text = ""
+    lista_paginas = []
+    
     # Open the PDF file
     with open(pdf_path, 'rb') as pdf_file:
         print(f"=============== ******** Extracting text from: {pdf_path}")
@@ -19,13 +20,23 @@ def extract_text_from_pdf(pdf_path):
             # Create a PDF reader object
             pdf_reader = PdfReader(pdf_file)
              # Iterate through each page in the PDF
-            for page in pdf_reader.pages:
+            for page, text in enumerate(pdf_reader.pages, start=1):
                 # Extract text from the current page and append it to the extracted_text
-                extracted_text += page.extract_text() + "\n"
+                content = text.extract_text()
+                if content is None:
+                    content = ""
+                    
+                lista_paginas.append(
+                    {
+                        "numero_pagina": page,
+                        "texto_original": content
+                    }
+                )
+                
         except Exception as e:
             print(f"Error occurred while reading the PDF: {e}")
        
-    return extracted_text
+    return lista_paginas
 
 def main(arguments):
     """

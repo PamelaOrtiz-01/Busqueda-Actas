@@ -6,11 +6,17 @@ from pdf_text_extract import extract_text_from_pdf
 CARPETA_PDF = "pdfs"
 ARCHIVO_INDICE = "indice.json"
 
-def limpiar_texto(texto):
-    texto = texto.lower()
-    texto = re.sub(r'\s+', ' ', texto)
-    return texto.strip()
-
+def limpiar_texto(lista_paginas):
+    # Normalizar el texto
+    for pagina in lista_paginas:
+        texto = pagina['texto_original']
+        texto = texto.lower()
+        texto = re.sub(r'\s+', ' ', texto)
+        texto = re.sub(r'[^\w\s]', ' ', texto)
+        texto = texto.translate(str.maketrans("áéíóúÁÉÍÓÚüÜ","aeiouAEIOUuU"))
+        pagina['texto_normalizado'] = texto.strip()
+    
+    return lista_paginas
 
 def crear_indice():
     indice = []
@@ -23,25 +29,33 @@ def crear_indice():
 
     for archivo in archivos:
         if archivo.lower().endswith(".pdf"):
-            ruta = os.path.join(CARPETA_PDF, archivo)
-
+            ruta = os.path.join(CARPETA_PDF, archivo)            
+            lista_paginas = extract_text_from_pdf (ruta)
+            paginas_limpias = limpiar_texto(lista_paginas)
+            indice.append([ruta, paginas_limpias])
             print("Indexando:", archivo)
-
-            texto = extract_text_from_pdf(ruta)
-
-            documento = {
-                "nombre": archivo,
-                "contenido": limpiar_texto(texto)
-            }
-
-            indice.append(documento)
-
-    with open(ARCHIVO_INDICE, "w", encoding="utf-8") as archivo:
-        json.dump(indice, archivo, ensure_ascii=False, indent=4)
-
+            
     print("\nIndexación terminada.")
     print("Documentos indexados:", len(indice))
     print("Archivo creado:", ARCHIVO_INDICE)
+    return indice
+
+def buscar_datos(indice):
+    lista_datos =[]
+    
+    for documento in indice:
+        ruta = documento[0]
+        paginas = documento[1]
+
+        primeras_paginas = paginas[:3]
+
+        texto = ""
+
+        for pagina in primeras_paginas:
+            texto += pagina["texto_original"] + "\n"
+        
+    return 
+#TIENE QUE DEVOLVER UNA LISTA CON LA RUTA DEL ARCHIVO (QUE LA VAS A SACAR DE INDICE), AUTOR, FECHA Y TITULO DEL PDF
 
 
 if __name__ == "__main__":
