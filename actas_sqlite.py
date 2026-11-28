@@ -163,26 +163,25 @@ def insertar_pdfs_descargados(conn, lista):
 # INSERTAR PAGINAS
 def insertar_paginas(conn, lista):
     for documento in lista:
-        query_ruta = "SELECT ruta FROM ARCHIVO WHERE ruta = ?"
-        resultado_hash = retrieve_data_with_query(conn, query_ruta, (documento["ruta"],))
-
-        if resultado_hash:
-            print(f"El archivo con hash {documento['hash_sha256']} ya aparece en la base de datos.")
+        query_ruta = "SELECT archivo_id FROM ARCHIVO WHERE ruta_local = ?"
+        resultado = retrieve_data_with_query(conn, query_ruta, (documento["ruta"],))
+        
+        if not resultado:
+            print(f"No se encontró la ruta del archivo: {documento['ruta']}")
             continue
         
-        query_url = "SELECT url_id FROM URL WHERE url_pegado = ?"
-        resultado_url = retrieve_data_with_query(conn, query_url, (documento["url_pegado"],))
-        url_id = resultado_url[0]["url_id"]
+        archivo_id = resultado[0]["archivo_id"]
+        
+        for pagina in documento["paginas"]: 
+            datos_archivo = {
+                "archivo_id": archivo_id,
+                "numero_pagina": documento["numero_pagina"],
+                "url_encontrado": documento["url_encontrado"],
+                "texto_original": documento["texto_original"],
+                "texto_normalizado": documento["texto_normalizado"]
+            }
 
-        datos_archivo = {
-            "url_id": url_id,
-            "texto_enlace": documento["texto_enlace"],
-            "url_encontrado": documento["url_encontrado"],
-            "ruta_local": documento["ruta_local"],
-            "hash_sha256": documento["hash_sha256"]
-        }
-
-        insert_data(conn, "ARCHIVO", datos_archivo)
+            insert_data(conn, "PAGINAS", datos_archivo)
 
 # ARCHIVOS DISPONIBLES
 def contar_total_archivos (conn) -> int:
