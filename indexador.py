@@ -1,4 +1,3 @@
-
 import os
 import json
 import re
@@ -6,7 +5,6 @@ from pdf_text_extract import extract_text_from_pdf
 
 CARPETA_PDF = "pdfs"
 ARCHIVO_INDICE = "indice.json"
-
 
 def limpiar_texto(texto):
     texto = texto.lower()

@@ -3,59 +3,53 @@ import os
 
 from flask import Flask, redirect, render_template, render_template_string, request, session, url_for
 from buscador import cargar_indice, buscar_documentos
+from scraper import buscar_pdfs, descargar_pdfs
 
 app = Flask(__name__)
 
-HTML = """
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Buscador de Actas PDF</title>
-</head>
-<body>
-    <h1>Buscador de Actas en PDF</h1>
-
-    <form method="POST">
-        <input type="text" name="consulta"
-               placeholder="Escribe lo que deseas buscar"
-               required>
-        <button type="submit">Buscar</button>
-    </form>
-
-    {% if consulta %}
-        <h2>Resultados para: {{ consulta }}</h2>
-
-        {% if resultados %}
-            <ul>
-                {% for documento in resultados %}
-                    <li>{{ documento }}</li>
-                {% endfor %}
-            </ul>
-        {% else %}
-            <p>No se encontraron coincidencias.</p>
-        {% endif %}
-    {% endif %}
-</body>
-</html>
-"""
-
-@app.route('/')
+@app.route("/", methods=["GET", "POST"])
 def inicio():
-    """ Route to display the home page and search for the PDfs"""
-    resultados = []
     consulta = ""
+    resultados = []
+    mensaje = ""
 
     if request.method == "POST":
-        consulta = request.form["consulta"]
-        indice = cargar_indice()
-        resultados = buscar_documentos(consulta, indice)    
+        opcion = request.form.get("opcion")
+        consulta = request.form.get("consulta", "").strip()
+
+        if not consulta:
+            mensaje = "Debes ingresar una consulta o una URL."
+
+        elif opcion == "buscar":
+            resultados = buscar_documentos(
+                consulta,
+                cargar_indice()
+            )
+
+        elif opcion == "url":
+            try:
+                print("URL recibida por app.py:", consulta)
+                enlaces = buscar_pdfs(consulta)
+                if enlaces:
+                    descargar_pdfs(enlaces)
+                    mensaje = f"{len(enlaces)} enlaces encontrados."
+                else:
+                    mensaje = "No se encontraron archivos PDF en la URL."
+
+            except Exception as e:
+                mensaje = f"Error durante la búsqueda: {e}"
 
     return render_template(
         "inicio.html",
         consulta=consulta,
-        resultados=resultados
+        resultados=resultados,
+        mensaje=mensaje
     )
+    
+@app.route('/resultados')
+def resultados():
+    """ Route to display the results from the consult """
+    return render_template("resultados.html")
 
 # MENU DE ARCHIVOS DISPONIBLES
 @app.route('/archivos_disponibles')
@@ -76,13 +70,13 @@ def anios_disponibles():
 # Pagina individual del autor
 @app.route('/autor')
 def autor():
-    """ Route to display files by author """
+    """ Route to display files by an author """
     return render_template("autor_individual.html")
 
 # Pagina individual del año
 @app.route('/anio')
 def anio():
-    """ Route to display files by year """
+    """ Route to display files by a specific year """
     return render_template("anio_individual.html")
 
 # Pagina individual del archivo

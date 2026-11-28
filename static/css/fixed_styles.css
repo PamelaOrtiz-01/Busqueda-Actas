@@ -153,6 +153,35 @@ html, body {
     box-shadow: 0 12px 30px rgba(21, 49, 75, 0.15);
 }
 
+/* CONTENIDO DEL BUSCADOR */
+.contenido-buscador {
+    position: relative;
+}
+
+/* MENSAJE DE NOTIFICACIÓN */
+.mensaje-notificacion {
+    position: absolute;
+    top: calc(100% - 85px);
+    left: 50%;
+    transform: translateX(-50%);
+
+    width: 576px;
+    max-width: 100%;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+
+    text-align: center;
+    color: var(--Labels-Primary, rgba(255, 255, 255, 0.85));
+    font-size: 13px;
+    font-family: Montserrat;
+    font-weight: 400;
+    line-height: 28px;
+    word-wrap: break-word;
+}
+
 /* PAGINA ARCHIVOS DISPONIBLES */
 /* Menú de ordenar por */
 .orden-contenedor {
@@ -226,6 +255,15 @@ html, body {
     font-weight: 500;
     color: #29465F;
     background-color: white;
+}
+
+.archivos-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    width: 100%;
+    flex-direction: unset !important;
+    align-items: start !important;
 }
 
 /* Lo de las páginas */

@@ -1,15 +1,10 @@
-
 import json
 import os
-
 from similitud import normalizar, evaluar_consulta
 
 CARPETA_PROYECTO = os.path.dirname(os.path.abspath(__file__))
-
 ARCHIVO_INDICE = os.path.join(CARPETA_PROYECTO, "indice.json")
-
 UMBRAL_SIMILITUD = 75.0
-
 
 def cargar_indice():
     if not os.path.exists(ARCHIVO_INDICE):

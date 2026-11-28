@@ -1,8 +1,14 @@
 PRAGMA foreign_keys = ON;
 
+CREATE TABLE URL (
+    url_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fecha_registro TEXT NOT NULL,
+    url_pegado TEXT NOT NULL UNIQUE
+);
+
 CREATE TABLE AUTOR (
     autor_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nombre TEXT NOT NULL UNIQUE
+    nombre TEXT UNIQUE
 );
 
 CREATE TABLE FECHA (
@@ -15,12 +21,6 @@ CREATE TABLE CARPETA (
     nombre TEXT NOT NULL UNIQUE
 );
 
-CREATE TABLE URL (
-    url_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    fecha_registro TEXT NOT NULL,
-    url_pegado TEXT NOT NULL UNIQUE
-);
-
 CREATE TABLE ARCHIVO (
     archivo_id INTEGER PRIMARY KEY AUTOINCREMENT,
     url_id INTEGER NOT NULL,
@@ -29,6 +29,7 @@ CREATE TABLE ARCHIVO (
     url_encontrado TEXT NOT NULL,
     ruta_local TEXT,
     nombre_original TEXT,
+    nombre_almacenado TEXT,
     hash_sha256 TEXT UNIQUE,
     titulo TEXT,
     FOREIGN KEY (url_id) REFERENCES URL(url_id),
@@ -65,5 +66,5 @@ CREATE TABLE BOOKMARK (
 CREATE TABLE DESCARGA (
     descarga_id INTEGER PRIMARY KEY AUTOINCREMENT,
     archivo_id INTEGER NOT NULL UNIQUE,
-    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id),
+    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
 );

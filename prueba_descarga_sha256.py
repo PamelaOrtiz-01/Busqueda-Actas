@@ -1,8 +1,6 @@
-
 import os
 import tempfile
 import scraper
-
 
 class RespuestaSimulada:
     def __init__(self, contenido):

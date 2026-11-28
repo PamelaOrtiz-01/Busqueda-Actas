@@ -4,6 +4,7 @@ import sqlite3
 import os
 import pandas as pd
 from typing import Optional
+import hashlib
 
 def create_database(db_path: str):
     """ Create a new SQLite database and return the connection """
@@ -37,10 +38,9 @@ def update_folder_name(conn, carpeta_id: int, data: dict) -> bool:
         # carpeta_id,nombre
         """UPDATE CARPETA
            SET nombre = ?
-           WHERE id = ?""",
+           WHERE carpeta_id = ?""",
         (
-            data['guardados'],
-            data.get('nombre', ''),
+            data['nombre'],
             carpeta_id,
         ),
     )
@@ -78,6 +78,23 @@ def retrieve_data_with_query(conn, query: str) -> list:
 
 # AQUI VAN LAS OTRAS PETICIONES
 
+# INICIO
+def ver_ultimos_archivos (conn) -> list:
+    query_vad = """
+    SELECT
+        ARCHIVO.archivo_id,
+        ARCHIVO.titulo,
+        AUTOR.nombre,
+        FECHA.fecha_publicacion,
+    FROM ARCHIVO    
+    LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
+    LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
+    INNER JOIN FECHA ON ARCHIVO.fecha_id = FECHA.fecha_id
+    ORDER BY ARCHIVO.archivo_id DESC
+    LIMIT 3;
+    """
+    return retrieve_data_with_query(conn, query_vad)
+
 # ARCHIVOS DISPONIBLES
 def contar_total_archivos (conn) -> int:
     """ Retrieve the number of files in the repository """
@@ -114,13 +131,13 @@ def listar_autor_numero_archivos(conn) -> list:
     query_launa = """
     SELECT
         AUTOR.autor_id,
-        AUTOR.nombre,    
-        COUNT (ARCHIVO.archivo_id)
-    FROM AUTOR
-    LEFT JOIN ARCHIVO_AUTOR ON AUTOR.autor_id = ARCHIVO_AUTOR.autor_id
-    LEFT JOIN ARCHIVO ON ARCHIVO_AUTOR.archivo_id = ARCHIVO.archivo_id
+        COALESCE(AUTOR.nombre, 'No especificado') AS autor,
+        COUNT(DISTINCT ARCHIVO.archivo_id)
+    FROM ARCHIVO
+    LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
+    LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
     GROUP BY AUTOR.autor_id, AUTOR.nombre
-    ORDER BY AUTOR.nombre
+    ORDER BY autor;
     """
     return retrieve_data_with_query(conn, query_launa)
 
@@ -144,17 +161,22 @@ def ver_archivos_por_autor(conn, autor_id) -> list:
 def listar_anio_numero_archivos(conn) -> list:
     query_lanna = """
     SELECT
-        FECHA.fecha_id
-        FECHA.fecha_publicacion,    
-        COUNT (ARCHIVO.archivo_id)
+        CASE
+            WHEN FECHA.fecha_publicacion IS NULL
+                OR FECHA.fecha_publicacion NOT GLOB '[0-9][0-9][0-9][0-9]*'
+                THEN 'No especificado'
+            ELSE strftime('%Y', FECHA.fecha_publicacion)
+        END AS anio,
+        COUNT(ARCHIVO.archivo_id)
     FROM FECHA
-    LEFT JOIN ARCHIVO ON FECHA.fecha_id = ARCHIVO.fecha_id
-    GROUP BY FECHA.fecha_id, FECHA.fecha_publicacion
-    ORDER BY FECHA.fecha_publicacion;
+    LEFT JOIN ARCHIVO
+        ON FECHA.fecha_id = ARCHIVO.fecha_id
+    GROUP BY anio
+    ORDER BY anio;
     """
     return retrieve_data_with_query(conn, query_lanna)
 
-def ver_archivos_por_anio(conn, fecha_id) -> list:
+def ver_archivos_por_anio(conn, anio) -> list:
     query_vapan = """
     SELECT
         ARCHIVO.archivo_id,
@@ -165,10 +187,15 @@ def ver_archivos_por_anio(conn, fecha_id) -> list:
     INNER JOIN ARCHIVO ON FECHA.fecha_id = ARCHIVO.fecha_id
     LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
     LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
-    WHERE FECHA.fecha_id = ?
+    WHERE
+        CASE
+            WHEN FECHA.fecha_publicacion IS NULL
+                THEN 'No especificado'
+            ELSE SUBSTR(FECHA.fecha_publicacion, 1, 4)
+        END = ?
     ORDER BY ARCHIVO.titulo;
     """
-    return retrieve_data_with_query(conn, query_vapan, (fecha_id,))
+    return retrieve_data_with_query(conn, query_vapan, (anio,))
 
 # DETALLES DEL ARCHIVO
 def ver_detalles_archivo(conn, archivo_id) -> list:
@@ -250,6 +277,13 @@ def ver_archivos_por_carpeta(conn, carpeta_id) -> list:
     """
     return retrieve_data_with_query(conn, query_vapc, (carpeta_id,))
 
+def remover_carpeta(conn, carpeta_id):
+    conn.execute("DELETE FROM BOOKMARK WHERE carpeta_id = ?", (carpeta_id,))
+    conn.execute("DELETE FROM CARPETA WHERE carpeta_id = ?", (carpeta_id,))
+    conn.commit()
+
+# Para editar el nombre de la carpeta es con el update_folder_name
+
 # DESCARGAS
 def ver_archivos_descarga(conn) -> list:
     query_vad = """
@@ -267,6 +301,36 @@ def ver_archivos_descarga(conn) -> list:
     """
     return retrieve_data_with_query(conn, query_vad)
 
+def remover_descarga(conn, archivo_id):
+    conn.execute("DELETE FROM DESCARGA WHERE descarga_id = ?", (archivo_id,))
+    conn.commit()
+    
+def vaciar_lista(conn):
+    conn.execute("DELETE FROM DESCARGA")
+    conn.commit()
+
+# PARA CASOS ESPECIALES
+def casos_especiales(conn):
+    cur = conn.cursor()
+    
+    buscar_autor = cur.execute("SELECT autor_id FROM AUTOR WHERE nombre = ?", ("No especificado",)).fetchone() 
+    if buscar_autor is None:
+        autor_datos = {"nombre": "No especificado"}
+        autor = create_insert_statement("AUTOR", autor_datos)
+        cur.execute(autor, tuple(autor_datos.values())) 
+    
+    buscar_fecha = conn.execute("SELECT fecha_id FROM FECHA WHERE fecha_publicacion = ?", ("No especificado",)).fetchone()
+    if buscar_fecha is None:
+        fecha_datos = {"fecha_publicacion": "No especificado"}
+        fecha = create_insert_statement("FECHA", fecha_datos)
+        cur.execute(fecha, tuple(fecha_datos.values()))
+        
+    conn.commit()
+
+def show_rows(rows: list):
+    """ Print the rows retrieved from the database as a table """
+    df = pd.DataFrame(rows)
+    print(df)
 
 def close_database(conn):
     """ Close the database connection """
@@ -274,70 +338,14 @@ def close_database(conn):
     
 def main():
     """ Main function """
-    # Example usage
-    db_path = os.path.join(os.path.dirname(__file__), 'movies.db')
+    db_path = os.path.join(os.path.dirname(__file__), 'actas.db')
     conn = create_database(db_path)
-
-    # Create tables (example SQL statements)
-    create_table_sql_users = """
-    CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY,
-        username TEXT NOT NULL UNIQUE,
-        created_at TEXT NOT NULL,
-        full_name TEXT NOT NULL,
-        email TEXT NOT NULL,
-        password TEXT NOT NULL
-    );
-    """
-    create_table(conn, create_table_sql_users)
-
-    create_table_sql_stars = """
-    CREATE TABLE IF NOT EXISTS stars (
-        id INTEGER PRIMARY KEY,
-        created_at TEXT NOT NULL,
-        stage_name TEXT NOT NULL,
-        real_name TEXT,
-        date_of_birth TEXT,
-        place_of_birth TEXT,
-        image_url TEXT,
-        username TEXT,
-        FOREIGN KEY (username) REFERENCES users (username)
-    );
-    """
-    create_table(conn, create_table_sql_stars)
-
-    create_table_sql_connections = """
-    CREATE TABLE IF NOT EXISTS connections (
-        id INTEGER PRIMARY KEY,
-        created_at TEXT NOT NULL,
-        movie_id INTEGER NOT NULL,
-        star_id INTEGER NOT NULL,
-        role TEXT,
-        FOREIGN KEY (star_id) REFERENCES stars (id),
-        FOREIGN KEY (movie_id) REFERENCES movies (id)
-    );
-    """
-    create_table(conn, create_table_sql_connections)
-    create_table_sql_movies = """
-    CREATE TABLE IF NOT EXISTS movies (
-        id INTEGER PRIMARY KEY,
-        created_at TEXT NOT NULL,
-        movie_title TEXT NOT NULL,
-        release_date TEXT,
-        poster_url TEXT,
-        username TEXT,
-        FOREIGN KEY (username) REFERENCES users (username)
-    );
-    """
-    create_table(conn, create_table_sql_movies)
-
+    casos_especiales(conn)
+    
     # show the tables in the database
-    tables = retrieve_data_with_query(conn, "SELECT name FROM sqlite_master WHERE type='table';")
     print("Tables in the database:")
+    tables = retrieve_data_with_query(conn, "SELECT name FROM sqlite_master WHERE type='table';")
     show_rows(tables)
-    
-    
-    # Retrieve and show data
 
     close_database(conn)
 

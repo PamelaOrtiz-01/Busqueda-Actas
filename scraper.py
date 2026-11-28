@@ -1,26 +1,18 @@
-
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
 import os
 import hashlib
 
-
 CARPETA_PDF = "pdfs"
-
-
 def calcular_hash(contenido):
     return hashlib.sha256(contenido).hexdigest()
 
-
 def buscar_pdfs(url):
-
     try:
         respuesta = requests.get(url, timeout=15)
         respuesta.raise_for_status()
-
         soup = BeautifulSoup(respuesta.text, "html.parser")
-
         enlaces_pdf = []
 
         for enlace in soup.find_all("a", href=True):
@@ -39,11 +31,8 @@ def buscar_pdfs(url):
         print("Error al consultar la pagina:", error)
         return []
 
-
 def descargar_pdfs(enlaces):
-
     os.makedirs(CARPETA_PDF, exist_ok=True)
-
     hashes_existentes = {}
 
     for nombre_archivo in os.listdir(CARPETA_PDF):
@@ -60,7 +49,6 @@ def descargar_pdfs(enlaces):
             hashes_existentes[hash_archivo] = nombre_archivo
 
     for enlace in enlaces:
-
         try:
             respuesta = requests.get(enlace, timeout=30)
             respuesta.raise_for_status()
@@ -79,7 +67,6 @@ def descargar_pdfs(enlaces):
                     "PDF duplicado. Ya existe como:",
                     hashes_existentes[hash_nuevo]
                 )
-
                 continue
 
             nombre = os.path.basename(urlparse(enlace).path)
@@ -110,7 +97,6 @@ def descargar_pdfs(enlaces):
 
         except requests.RequestException as error:
             print("Error al descargar el documento:", error)
-
 
 def main():
 
