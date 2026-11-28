@@ -4,7 +4,7 @@ import sqlite3
 import os
 import pandas as pd
 from typing import Optional
-import hashlib
+from datetime import date
 
 def create_database(db_path: str):
     """ Create a new SQLite database and return the connection """
@@ -79,6 +79,59 @@ def retrieve_data_with_query(conn, query: str) -> list:
 # AQUI VAN LAS OTRAS PETICIONES
 
 # INICIO
+def normalizar_url(url: str) -> str:
+    """Return a canonical URL for matching and storage."""
+    url = url.strip()
+
+    # Remove http/https
+    scheme_separator = url.find("://")
+    if scheme_separator != -1:
+        url = url[scheme_separator + 3:]
+
+    url = url.split("#", 1)[0]
+    if "?" in url:
+        base, query = url.split("?", 1)
+    else:
+        base, query = url, ""
+
+    base = base.strip("/")
+    host, separator, path = base.partition("/")
+    host = host.lower()
+
+    if host.startswith("www."):
+        host = host[4:]
+
+    if host.endswith(":80"):
+        host = host[:-3]
+    elif host.endswith(":443"):
+        host = host[:-4]
+
+    canonical = "https://" + host
+    if separator and path:
+        canonical += "/" + path.rstrip("/")
+    if query:
+        canonical += "?" + query
+
+    return canonical
+
+def insertar_url(conn, url: str):
+    """Return the URL ID, inserting the URL once under its canonical value."""
+    canonical_url = normalizar_url(url)
+    cur = conn.cursor()
+
+    # Match against legacy rows too, even if they used a different scheme/host form.
+    cur.execute("SELECT url_id, url_pegado FROM URL")
+    for url_id, stored_url in cur.fetchall():
+        if normalizar_url(stored_url) == canonical_url:
+            return url_id
+
+    cur.execute(
+        "INSERT INTO URL (fecha_registro, url_pegado) VALUES (?, ?)",
+        (date.today().isoformat(), canonical_url),
+    )
+    conn.commit()
+    return cur.lastrowid
+
 def ver_ultimos_archivos (conn) -> list:
     query_vad = """
     SELECT
