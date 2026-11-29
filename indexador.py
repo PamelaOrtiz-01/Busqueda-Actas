@@ -1,5 +1,9 @@
+
 import os
 import re
+
+from PyPDF2 import PdfReader
+
 from pdf_text_extract import extract_text_from_pdf
 
 CARPETA_PDF = "pdfs"
@@ -29,7 +33,7 @@ def crear_indice():
     for archivo in archivos:
         if archivo.lower().endswith(".pdf"):
             ruta = os.path.join(CARPETA_PDF, archivo)            
-            lista_paginas = extract_text_from_pdf(ruta)
+            lista_paginas = extract_text_from_pdf (ruta)
             paginas_limpias = limpiar_texto(lista_paginas)
             indice.append(
                 {
@@ -63,4 +67,5 @@ def buscar_datos(indice):
 
 
 if __name__ == "__main__":
-    crear_indice()
+    print("Documentos encontrados:", len(buscar_datos()))
+    indexar_pdfs()

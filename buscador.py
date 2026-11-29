@@ -1,3 +1,4 @@
+import json
 import os
 from similitud import normalizar, evaluar_consulta
 
@@ -6,69 +7,85 @@ ARCHIVO_INDICE = os.path.join(CARPETA_PROYECTO, "indice.json")
 UMBRAL_SIMILITUD = 75.0
 
 def cargar_indice():
-    if not os.path.exists(ARCHIVO_INDICE):
-        print("No se encontro el indice. Ejecuta primero indexador.py")
+    conexion = open_database()
+
+    try:
+        return obtener_documentos_para_busqueda(conexion)
+    finally:
+        close_database(conexion)
+
+
+def calcular_coincidencia(consulta, contenido):
+    consulta = normalizar_texto(consulta)
+    contenido = normalizar_texto(contenido)
+
+    if not consulta or not contenido:
+        return 0
+
+    if consulta in contenido:
+        return 100
+
+    palabras = consulta.split()
+    palabras_contenido = contenido.split()
+
+    coincidencias = 0
+
+    for palabra in palabras:
+        if palabra in palabras_contenido:
+            coincidencias += 1
+            continue
+
+        mejor = max(
+            (
+                SequenceMatcher(
+                    None,
+                    palabra,
+                    palabra_contenido
+                ).ratio()
+                for palabra_contenido in palabras_contenido
+            ),
+            default=0
+        )
+
+        if mejor >= 0.80:
+            coincidencias += 1
+
+    return (coincidencias / len(palabras)) * 100
+
+
+def buscar_documentos(consulta, indice=None):
+    if not consulta or not consulta.strip():
         return []
 
-    with open(ARCHIVO_INDICE, "r", encoding="utf-8") as archivo:
-        return json.load(archivo)
+    if indice is None:
+        indice = cargar_indice()
 
-
-def buscar_documentos(consulta, indice):
     resultados = []
 
-    consulta_normalizada = normalizar(consulta)
-
-    if not consulta_normalizada:
-        return resultados
-
     for documento in indice:
+        contenido = " ".join([
+            str(documento.get("titulo") or ""),
+            str(documento.get("autor") or ""),
+            str(documento.get("fecha") or ""),
+            str(documento.get("contenido") or "")
+        ])
 
-        contenido = documento.get("contenido", "")
-
-        if not contenido:
-            continue
-
-        contenido_normalizado = normalizar(contenido)
-
-        if consulta_normalizada in contenido_normalizado:
-            resultados.append(documento["nombre"])
-            continue
-
-        puntuacion = evaluar_consulta(
+        puntuacion = calcular_coincidencia(
             consulta,
             contenido
         )
 
-        if puntuacion >= UMBRAL_SIMILITUD:
-            resultados.append(documento["nombre"])
+        if puntuacion >= 50:
+            documento_resultado = documento.copy()
+            documento_resultado["puntuacion"] = round(
+                puntuacion, 2
+            )
+
+            resultados.append(documento_resultado)
+
+    resultados.sort(
+        key=lambda documento: documento["puntuacion"],
+        reverse=True
+    )
 
     return resultados
-
-
-def main():
-    indice = cargar_indice()
-
-    if not indice:
-        return
-
-    print("================================")
-    print("      BUSCADOR DE ACTAS PDF")
-    print("================================")
-
-    consulta = input("Escribe lo que deseas buscar: ")
-
-    resultados = buscar_documentos(consulta, indice)
-
-    if resultados:
-        print("\nDocumentos encontrados:")
-
-        for documento in resultados:
-            print("-", documento)
-
-    else:
-        print("\nNo se encontraron coincidencias.")
-
-
-if __name__ == "__main__":
-    main()
