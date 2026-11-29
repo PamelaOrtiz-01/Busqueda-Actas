@@ -1,441 +1,867 @@
-# Database operations for the digital repository app with SQLite
+
+# Operaciones de la base de datos del repositorio digital con SQLite
 
 import sqlite3
 import os
-import pandas as pd
-from typing import Optional
-from datetime import date
+import hashlib
+from datetime import date, datetime
+from urllib.parse import urlsplit, urlunsplit
 
-def create_database(db_path: str):
-    """ Create a new SQLite database and return the connection """
-    conn = sqlite3.connect(db_path)
-    return conn
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "actas_nueva.db")
 
-def open_database(db_path: str):
-    """ Open an existing SQLite database and return the connection """
-    conn = sqlite3.connect(db_path)
-    return conn
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS URL (
+    url_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fecha_registro TEXT NOT NULL,
+    url_pegado TEXT NOT NULL,
+    url_normalizada TEXT NOT NULL UNIQUE
+);
 
-def create_table(conn, create_table_sql: str):
-    """ Create a table from the create_table_sql statement """
-    try:
-        c = conn.cursor()
-        c.execute(create_table_sql)
-    except sqlite3.Error as e:
-        print(e)
-        
-def create_insert_statement(table_name: str, data: dict) -> str:
-    """ Create an SQL INSERT statement for the given table and data """
-    columns = ', '.join(data.keys())
-    placeholders = ', '.join(['?'] * len(data))
-    sql = f"INSERT INTO {table_name} ({columns}) VALUES ({placeholders})"
-    return sql
+CREATE TABLE IF NOT EXISTS AUTOR (
+    autor_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL UNIQUE
+);
 
-def update_folder_name(conn, carpeta_id: int, data: dict) -> bool:
-    """Update the bookmark folder name"""
-    cur = conn.cursor()
-    cur.execute(
-        # carpeta_id,nombre
-        """UPDATE CARPETA
-           SET nombre = ?
-           WHERE carpeta_id = ?""",
-        (
-            data['nombre'],
-            carpeta_id,
-        ),
-    )
-    conn.commit()
-    return cur.rowcount > 0
+CREATE TABLE IF NOT EXISTS FECHA (
+    fecha_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fecha_publicacion TEXT NOT NULL UNIQUE
+);
 
-def insert_data(conn, table_name: str, data: dict):
-    """ Insert data into the specified table """
-    try:
-        sql = create_insert_statement(table_name, data)
-        cur = conn.cursor()
-        cur.execute(sql, tuple(data.values()))
-        conn.commit()
-    except sqlite3.Error as e:
-        print(f"Error inserting data into {table_name}: {e}")
-    except Exception as e:
-        print(f"Unexpected error: {e}")
-        
-def retrieve_data(conn, table_name: str) -> list:
-    """ Retrieve all data from the specified table """
-    cur = conn.cursor()
-    cur.execute(f"SELECT * FROM {table_name}")
-    rows = cur.fetchall()
-    return rows
+CREATE TABLE IF NOT EXISTS ARCHIVO (
+    archivo_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url_id INTEGER NOT NULL,
+    fecha_id INTEGER NOT NULL,
+    texto_enlace TEXT,
+    url_encontrado TEXT NOT NULL,
+    ruta_local TEXT,
+    nombre_original TEXT,
+    nombre_almacenado TEXT,
+    hash_sha256 TEXT UNIQUE,
+    titulo TEXT,
+    FOREIGN KEY (url_id) REFERENCES URL(url_id),
+    FOREIGN KEY (fecha_id) REFERENCES FECHA(fecha_id)
+);
 
-def retrieve_data_with_query(conn, query: str) -> list:
-    """ Retrieve data from the database using a custom SQL query
-    Returns a list of dictionaries, where each dictionary represents a row in the result set.
-    """
-    cur = conn.cursor()
-    cur.execute(query)
-    fields = [description[0] for description in cur.description]
-    rows = [dict(zip(fields, row)) for row in cur.fetchall()]
-    return rows
+CREATE TABLE IF NOT EXISTS ARCHIVO_AUTOR (
+    archivo_id INTEGER NOT NULL,
+    autor_id INTEGER NOT NULL,
+    PRIMARY KEY (archivo_id, autor_id),
+    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
+        ON DELETE CASCADE,
+    FOREIGN KEY (autor_id) REFERENCES AUTOR(autor_id)
+        ON DELETE CASCADE
+);
 
-# AQUI VAN LAS OTRAS PETICIONES
-# INICIO
-def normalizar_url(url: str) -> str:
-    """Return a canonical URL for matching and storage."""
+CREATE TABLE IF NOT EXISTS ARCHIVO_DETALLES (
+    detalle_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    archivo_id INTEGER NOT NULL UNIQUE,
+    titulo TEXT,
+    fecha_publicacion TEXT,
+    descripcion TEXT,
+    palabras_clave TEXT,
+    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
+        ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS PAGINAS (
+    pagina_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    archivo_id INTEGER NOT NULL,
+    numero_pagina INTEGER NOT NULL,
+    texto_original TEXT,
+    texto_normalizado TEXT,
+    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
+        ON DELETE CASCADE,
+    UNIQUE (archivo_id, numero_pagina)
+);
+
+CREATE TABLE IF NOT EXISTS BOOKMARK (
+    bookmark_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    archivo_id INTEGER NOT NULL,
+    fecha_creacion TEXT,
+    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
+        ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS CARPETA (
+    carpeta_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL UNIQUE,
+    fecha_creacion TEXT
+);
+
+CREATE TABLE IF NOT EXISTS DESCARGA (
+    descarga_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    archivo_id INTEGER NOT NULL,
+    fecha_descarga TEXT,
+    ruta_descarga TEXT,
+    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_archivo_url
+ON ARCHIVO(url_id);
+
+CREATE INDEX IF NOT EXISTS idx_archivo_fecha
+ON ARCHIVO(fecha_id);
+
+CREATE INDEX IF NOT EXISTS idx_paginas_archivo
+ON PAGINAS(archivo_id);
+
+CREATE INDEX IF NOT EXISTS idx_paginas_normalizado
+ON PAGINAS(texto_normalizado);
+"""
+
+def open_database():
+    """Abre la conexión y crea las tablas si no existen."""
+
+    conexion = sqlite3.connect(DB_PATH)
+    conexion.row_factory = sqlite3.Row
+    conexion.execute("PRAGMA foreign_keys = ON")
+    conexion.execute("PRAGMA busy_timeout = 5000")
+
+    conexion.executescript(SCHEMA_SQL)
+    conexion.commit()
+
+    return conexion
+
+
+def close_database(conexion):
+    """Cierra la conexión a la base de datos."""
+
+    if conexion:
+        conexion.close()
+
+
+def normalizar_url(url):
+    """Normaliza una URL para evitar registros duplicados."""
+
+    if not url:
+        raise ValueError("La URL no puede estar vacía.")
+
     url = url.strip()
+    partes = urlsplit(url)
 
-    # Remove http/https
-    scheme_separator = url.find("://")
-    if scheme_separator != -1:
-        url = url[scheme_separator + 3:]
+    return urlunsplit((
+        partes.scheme.lower(),
+        partes.netloc.lower(),
+        partes.path.rstrip("/"),
+        partes.query,
+        ""
+    ))
 
-    url = url.split("#", 1)[0]
-    if "?" in url:
-        base, query = url.split("?", 1)
-    else:
-        base, query = url, ""
 
-    base = base.strip("/")
-    host, separator, path = base.partition("/")
-    host = host.lower()
+def insertar_url(conexion, url):
+    """Registra una URL y devuelve su identificador."""
 
-    if host.startswith("www."):
-        host = host[4:]
+    normalizada = normalizar_url(url)
 
-    if host.endswith(":80"):
-        host = host[:-3]
-    elif host.endswith(":443"):
-        host = host[:-4]
+    conexion.execute("""
+        INSERT OR IGNORE INTO URL (
+            fecha_registro,
+            url_pegado,
+            url_normalizada
+        )
+        VALUES (?, ?, ?)
+    """, (
+        date.today().isoformat(),
+        url,
+        normalizada
+    ))
 
-    canonical = "https://" + host
-    if separator and path:
-        canonical += "/" + path.rstrip("/")
-    if query:
-        canonical += "?" + query
+    resultado = conexion.execute("""
+        SELECT url_id
+        FROM URL
+        WHERE url_normalizada = ?
+    """, (normalizada,)).fetchone()
 
-    return canonical
+    return resultado["url_id"]
 
-def insertar_url(conn, url: str):
-    """Inserta y devuelve el ID de una URL."""
-    cur = conn.cursor()
-    cur.execute("INSERT INTO URL (fecha_registro, url_pegado) VALUES (?, ?)", (date.today().isoformat(), url),)
-    conn.commit()
-    return cur.lastrowid
 
-def ver_ultimos_archivos (conn) -> list:
-    query_vad = """
-    SELECT
-        ARCHIVO.archivo_id,
-        ARCHIVO.titulo,
-        AUTOR.nombre,
-        FECHA.fecha_publicacion,
-    FROM ARCHIVO    
-    LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
-    LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
-    INNER JOIN FECHA ON ARCHIVO.fecha_id = FECHA.fecha_id
-    ORDER BY ARCHIVO.archivo_id DESC
-    LIMIT 3;
-    """
-    return retrieve_data_with_query(conn, query_vad)
+def obtener_urls(conexion):
+    """Obtiene todas las URL registradas."""
 
-# INSERTAR PDFS DESCARGADOS A LA BASE DE DATOS
-def insertar_pdfs_descargados(conn, lista):
-    for documento in lista:
-        query_hash = "SELECT hash_sha256 FROM ARCHIVO WHERE hash_sha256 = ?"
-        resultado_hash = retrieve_data_with_query(conn, query_hash, (documento["hash_sha256"],))
+    resultados = conexion.execute("""
+        SELECT *
+        FROM URL
+        ORDER BY fecha_registro DESC
+    """).fetchall()
 
-        if resultado_hash:
-            print(f"El archivo con hash {documento['hash_sha256']} ya aparece en la base de datos.")
-            continue
-        
-        query_url = "SELECT url_id FROM URL WHERE url_pegado = ?"
-        resultado_url = retrieve_data_with_query(conn, query_url, (documento["url_pegado"],))
-        url_id = resultado_url[0]["url_id"]
+    return [dict(fila) for fila in resultados]
 
-        datos_archivo = {
-            "url_id": url_id,
-            "texto_enlace": documento["texto_enlace"],
-            "url_encontrado": documento["url_encontrado"],
-            "ruta_local": documento["ruta_local"],
-            "hash_sha256": documento["hash_sha256"]
-        }
 
-        insert_data(conn, "ARCHIVO", datos_archivo)
+def insertar_autor(conexion, nombre):
+    """Registra un autor y devuelve su identificador."""
 
-# INSERTAR PAGINAS
-def insertar_paginas(conn, lista):
-    for documento in lista:
-        query_ruta = "SELECT archivo_id FROM ARCHIVO WHERE ruta_local = ?"
-        resultado = retrieve_data_with_query(conn, query_ruta, (documento["ruta"],))
-        
-        if not resultado:
-            print(f"No se encontró la ruta del archivo: {documento['ruta']}")
-            continue
-        
-        archivo_id = resultado[0]["archivo_id"]
-        
-        for pagina in documento["paginas"]: 
-            datos_archivo = {
-                "archivo_id": archivo_id,
-                "numero_pagina": documento["numero_pagina"],
-                "url_encontrado": documento["url_encontrado"],
-                "texto_original": documento["texto_original"],
-                "texto_normalizado": documento["texto_normalizado"]
-            }
+    if not nombre:
+        return None
 
-            insert_data(conn, "PAGINAS", datos_archivo)
+    nombre = nombre.strip()
 
-# ARCHIVOS DISPONIBLES
-def contar_total_archivos (conn) -> int:
-    """ Retrieve the number of files in the repository """
-    cur = conn.cursor()
-    cur.execute(f"SELECT COUNT(archivo_id) FROM ARCHIVO")
-    rows = cur.fetchone()
-    return rows[0]
+    if not nombre:
+        return None
 
-def ver_archivos_disponibles (conn) -> list:
-    query_vad = """
-    SELECT
-        ARCHIVO.archivo_id,
-        ARCHIVO.titulo,
-        AUTOR.nombre,
-        FECHA.fecha_publicacion,
-    FROM ARCHIVO    
-    LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
-    LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
-    INNER JOIN FECHA ON ARCHIVO.fecha_id = FECHA.fecha_id
-    ORDER BY ARCHIVO.titulo;
-    """
-    return retrieve_data_with_query(conn, query_vad)
+    conexion.execute("""
+        INSERT OR IGNORE INTO AUTOR(nombre)
+        VALUES (?)
+    """, (nombre,))
 
-# POR AUTOR
-def contar_total_autores (conn) -> int:
-    """ Retrieve the number of authors in the repository """
-    cur = conn.cursor()
-    cur.execute(f"SELECT COUNT(autor_id) FROM AUTOR")
-    rows = cur.fetchone()
-    return rows[0]
+    resultado = conexion.execute("""
+        SELECT autor_id
+        FROM AUTOR
+        WHERE nombre = ?
+    """, (nombre,)).fetchone()
 
-def listar_autor_numero_archivos(conn) -> list:
-    """Retrieve the author and the number of files to their name """
-    query_launa = """
-    SELECT
-        AUTOR.autor_id,
-        COALESCE(AUTOR.nombre, 'No especificado') AS autor,
-        COUNT(DISTINCT ARCHIVO.archivo_id)
-    FROM ARCHIVO
-    LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
-    LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
-    GROUP BY AUTOR.autor_id, AUTOR.nombre
-    ORDER BY autor;
-    """
-    return retrieve_data_with_query(conn, query_launa)
+    return resultado["autor_id"]
 
-def ver_archivos_por_autor(conn, autor_id) -> list:
-    query_vapau = """
-    SELECT
-        ARCHIVO.archivo_id,
-        ARCHIVO.titulo,
-        AUTOR.nombre,
-        FECHA.fecha_publicacion,
-    FROM AUTOR    
-    LEFT JOIN ARCHIVO_AUTOR ON AUTOR.autor_id = ARCHIVO_AUTOR.autor_id
-    LEFT JOIN ARCHIVO ON ARCHIVO_AUTOR.archivo_id = ARCHIVO.archivo_id
-    INNER JOIN FECHA ON ARCHIVO.fecha_id = FECHA.fecha_id
-    WHERE AUTOR.autor_id = ?
-    ORDER BY ARCHIVO.titulo;
-    """
-    return retrieve_data_with_query(conn, query_vapau, (autor_id,))
 
-# POR AÑO
-def listar_anio_numero_archivos(conn) -> list:
-    query_lanna = """
-    SELECT
-        CASE
-            WHEN FECHA.fecha_publicacion IS NULL
-                OR FECHA.fecha_publicacion NOT GLOB '[0-9][0-9][0-9][0-9]*'
-                THEN 'No especificado'
-            ELSE strftime('%Y', FECHA.fecha_publicacion)
-        END AS anio,
-        COUNT(ARCHIVO.archivo_id)
-    FROM FECHA
-    LEFT JOIN ARCHIVO
-        ON FECHA.fecha_id = ARCHIVO.fecha_id
-    GROUP BY anio
-    ORDER BY anio;
-    """
-    return retrieve_data_with_query(conn, query_lanna)
+def insertar_archivo_autor(conexion, archivo_id, autor_id):
+    """Relaciona un archivo con un autor."""
 
-def ver_archivos_por_anio(conn, anio) -> list:
-    query_vapan = """
-    SELECT
-        ARCHIVO.archivo_id,
-        ARCHIVO.titulo,
-        AUTOR.nombre,
-        FECHA.fecha_publicacion,
-    FROM FECHA
-    INNER JOIN ARCHIVO ON FECHA.fecha_id = ARCHIVO.fecha_id
-    LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
-    LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
-    WHERE
-        CASE
-            WHEN FECHA.fecha_publicacion IS NULL
-                THEN 'No especificado'
-            ELSE SUBSTR(FECHA.fecha_publicacion, 1, 4)
-        END = ?
-    ORDER BY ARCHIVO.titulo;
-    """
-    return retrieve_data_with_query(conn, query_vapan, (anio,))
+    if archivo_id is None or autor_id is None:
+        return
 
-# DETALLES DEL ARCHIVO
-def ver_detalles_archivo(conn, archivo_id) -> list:
-    query_vda = """
-    SELECT
-        ARCHIVO.archivo_id,
-        ARCHIVO.titulo,
-        AUTOR.autor_id,
-        AUTOR.nombre,
-        FECHA.fecha_id,
-        FECHA.fecha_publicacion,
-        URL.url_id,
-        URL.fecha_registro,
-        URL.url_pegado
-    FROM ARCHIVO
-    LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
-    LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
-    INNER JOIN FECHA ON ARCHIVO.fecha_id = FECHA.fecha_id
-    INNER JOIN URL ON ARCHIVO.url_id = URL.url_id
-    WHERE ARCHIVO.archivo_id = ?;
-    """
-    return retrieve_data_with_query(conn, query_vda, (archivo_id,))
+    conexion.execute("""
+        INSERT OR IGNORE INTO ARCHIVO_AUTOR(
+            archivo_id,
+            autor_id
+        )
+        VALUES (?, ?)
+    """, (archivo_id, autor_id))
 
-# BOOKMARKS
-def contar_total_carpetas (conn) -> int:
-    """ Retrieve the number of bookmark folders in the repository """
-    cur = conn.cursor()
-    cur.execute(f"SELECT COUNT(carpeta_id) FROM CARPETA")
-    rows = cur.fetchone()
-    return rows[0]
 
-def listar_carpeta_numero_archivos(conn) -> list:
-    query_lcna = """
-    SELECT
-        CARPETA.carpeta_id
-        CARPETA.nombre,    
-        COUNT (ARCHIVO.archivo_id)
-    FROM CARPETA
-    LEFT JOIN BOOKMARK ON CARPETA.carpeta_id = BOOKMARK.carpeta_id
-    LEFT JOIN ARCHIVO ON BOOKMARK.archivo_id = ARCHIVO.archivo_id
-    GROUP BY CARPETA.carpeta_id, CARPETA.nombre
-    ORDER BY CARPETA.carpeta_id;
-    """
-    return retrieve_data_with_query(conn, query_lcna)
+def registrar_autores_archivo(conexion, archivo_id, autores):
+    """Registra varios autores y los relaciona con un archivo."""
 
-def archivos_guardados_en_carpetas(conn) -> list:
-    query_agec = """
-    SELECT
-        CARPETA.carpeta_id,
-        CARPETA.nombre,
-        ARCHIVO.archivo_id,
-        ARCHIVO.titulo,
-        AUTOR.nombre,
-        FECHA.fecha_publicacion
-    FROM BOOKMARK
-    INNER JOIN CARPETA ON BOOKMARK.carpeta_id = CARPETA.carpeta_id
-    INNER JOIN ARCHIVO ON BOOKMARK.archivo_id = ARCHIVO.archivo_id
-    LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
-    LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
-    INNER JOIN FECHA ON ARCHIVO.fecha_id = FECHA.fecha_id
-    ORDER BY CARPETA.nombre, ARCHIVO.titulo;
-    """
-    return retrieve_data_with_query(conn, query_agec)
+    if isinstance(autores, str):
+        autores = [autores]
 
-def ver_archivos_por_carpeta(conn, carpeta_id) -> list:
-    query_vapc = """
-    SELECT
-        ARCHIVO.archivo_id,
-        ARCHIVO.titulo,
-        AUTOR.nombre,
-        FECHA.fecha_publicacion
-    FROM BOOKMARK
-    INNER JOIN ARCHIVO ON BOOKMARK.archivo_id = ARCHIVO.archivo_id
-    LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
-    LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
-    INNER JOIN FECHA ON ARCHIVO.fecha_id = FECHA.fecha_id
-    WHERE BOOKMARK.carpeta_id = ?
-    ORDER BY ARCHIVO.titulo;
-    """
-    return retrieve_data_with_query(conn, query_vapc, (carpeta_id,))
+    for nombre in autores or []:
+        autor_id = insertar_autor(conexion, nombre)
 
-def remover_carpeta(conn, carpeta_id):
-    conn.execute("DELETE FROM BOOKMARK WHERE carpeta_id = ?", (carpeta_id,))
-    conn.execute("DELETE FROM CARPETA WHERE carpeta_id = ?", (carpeta_id,))
-    conn.commit()
+        if autor_id:
+            insertar_archivo_autor(
+                conexion,
+                archivo_id,
+                autor_id
+            )
 
-# Para editar el nombre de la carpeta es con el update_folder_name
+
+def obtener_autores(conexion):
+    """Obtiene los autores registrados."""
+
+    resultados = conexion.execute("""
+        SELECT
+            AU.autor_id,
+            AU.nombre,
+            COUNT(AA.archivo_id) AS total_archivos
+        FROM AUTOR AU
+        LEFT JOIN ARCHIVO_AUTOR AA
+            ON AU.autor_id = AA.autor_id
+        GROUP BY AU.autor_id
+        ORDER BY AU.nombre
+    """).fetchall()
+
+    return [dict(fila) for fila in resultados]
+
+
+def obtener_archivos_por_autor(conexion, autor_id):
+    """Consulta los archivos relacionados con un autor."""
+
+    resultados = conexion.execute("""
+        SELECT A.*
+        FROM ARCHIVO A
+        INNER JOIN ARCHIVO_AUTOR AA
+            ON A.archivo_id = AA.archivo_id
+        WHERE AA.autor_id = ?
+        ORDER BY A.titulo
+    """, (autor_id,)).fetchall()
+
+    return [dict(fila) for fila in resultados]
+
+
+def insertar_fecha(conexion, fecha_publicacion):
+    """Registra una fecha y devuelve su identificador."""
+
+    fecha_publicacion = (
+        str(fecha_publicacion).strip()
+        if fecha_publicacion
+        else "No especificado"
+    )
+
+    conexion.execute("""
+        INSERT OR IGNORE INTO FECHA(fecha_publicacion)
+        VALUES (?)
+    """, (fecha_publicacion,))
+
+    resultado = conexion.execute("""
+        SELECT fecha_id
+        FROM FECHA
+        WHERE fecha_publicacion = ?
+    """, (fecha_publicacion,)).fetchone()
+
+    return resultado["fecha_id"]
+
+
+def obtener_fechas(conexion):
+    """Obtiene las fechas de publicación registradas."""
+
+    resultados = conexion.execute("""
+        SELECT *
+        FROM FECHA
+        ORDER BY fecha_publicacion DESC
+    """).fetchall()
+
+    return [dict(fila) for fila in resultados]
+
+
+def calcular_hash(ruta):
+    """Calcula el SHA256 de un archivo."""
+
+    sha256 = hashlib.sha256()
+
+    with open(ruta, "rb") as archivo:
+        for bloque in iter(lambda: archivo.read(8192), b""):
+            sha256.update(bloque)
+
+    return sha256.hexdigest()
+
+
+def obtener_archivo_por_nombre(conexion, nombre):
+    """Busca un archivo por su nombre original o almacenado."""
+
+    resultado = conexion.execute("""
+        SELECT *
+        FROM ARCHIVO
+        WHERE nombre_original = ?
+           OR nombre_almacenado = ?
+    """, (nombre, nombre)).fetchone()
+
+    return dict(resultado) if resultado else None
+
+
+def obtener_archivo_por_id(conexion, archivo_id):
+    """Busca un archivo por su identificador."""
+
+    resultado = conexion.execute("""
+        SELECT *
+        FROM ARCHIVO
+        WHERE archivo_id = ?
+    """, (archivo_id,)).fetchone()
+
+    return dict(resultado) if resultado else None
+
+
+def registrar_archivo(
+    conexion,
+    ruta,
+    url=None,
+    titulo=None,
+    texto_enlace=None,
+    url_encontrado=None
+):
+    """Registra un PDF y evita duplicados mediante SHA256."""
+
+    if not os.path.isfile(ruta):
+        raise FileNotFoundError(f"No existe el archivo: {ruta}")
+
+    nombre = os.path.basename(ruta)
+    hash_pdf = calcular_hash(ruta)
+
+    existente = conexion.execute("""
+        SELECT archivo_id
+        FROM ARCHIVO
+        WHERE hash_sha256 = ?
+    """, (hash_pdf,)).fetchone()
+
+    if existente:
+        return existente["archivo_id"]
+
+    url = url or "archivo://" + nombre
+    url_id = insertar_url(conexion, url)
+
+    fecha_id = insertar_fecha(
+        conexion,
+        "No especificado"
+    )
+
+    conexion.execute("""
+        INSERT INTO ARCHIVO (
+            url_id,
+            fecha_id,
+            texto_enlace,
+            url_encontrado,
+            ruta_local,
+            nombre_original,
+            nombre_almacenado,
+            hash_sha256,
+            titulo
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        url_id,
+        fecha_id,
+        texto_enlace or nombre,
+        url_encontrado or url,
+        os.path.abspath(ruta),
+        nombre,
+        nombre,
+        hash_pdf,
+        titulo or os.path.splitext(nombre)[0]
+    ))
+
+    resultado = conexion.execute("""
+        SELECT archivo_id
+        FROM ARCHIVO
+        WHERE hash_sha256 = ?
+    """, (hash_pdf,)).fetchone()
+
+    conexion.commit()
+
+    return resultado["archivo_id"]
+
+
+def obtener_archivos(conexion):
+    """Obtiene todos los archivos PDF registrados."""
+
+    resultados = conexion.execute("""
+        SELECT
+            A.*,
+            F.fecha_publicacion
+        FROM ARCHIVO A
+        LEFT JOIN FECHA F
+            ON A.fecha_id = F.fecha_id
+        ORDER BY A.archivo_id DESC
+    """).fetchall()
+
+    return [dict(fila) for fila in resultados]
+
+
+def actualizar_archivo(conexion, archivo_id, datos):
+    """Actualiza los datos principales de un archivo."""
+
+    campos_permitidos = {
+        "titulo",
+        "ruta_local",
+        "nombre_original",
+        "nombre_almacenado",
+        "texto_enlace",
+        "url_encontrado"
+    }
+
+    campos = []
+    valores = []
+
+    for campo, valor in datos.items():
+        if campo in campos_permitidos:
+            campos.append(f"{campo} = ?")
+            valores.append(valor)
+
+    if not campos:
+        return False
+
+    valores.append(archivo_id)
+
+    conexion.execute(
+        f"""
+        UPDATE ARCHIVO
+        SET {', '.join(campos)}
+        WHERE archivo_id = ?
+        """,
+        valores
+    )
+
+    conexion.commit()
+    return True
+
+def insertar_archivo_detalles(
+    conexion,
+    archivo_id,
+    titulo=None,
+    fecha_publicacion=None,
+    descripcion=None,
+    palabras_clave=None
+):
+    """Guarda los detalles adicionales de un archivo."""
+
+    fecha = fecha_publicacion or "No especificado"
+
+    fecha_id = insertar_fecha(conexion, fecha)
+
+    conexion.execute("""
+        UPDATE ARCHIVO
+        SET titulo = ?,
+            fecha_id = ?
+        WHERE archivo_id = ?
+    """, (
+        titulo,
+        fecha_id,
+        archivo_id
+    ))
+
+    conexion.execute("""
+        INSERT INTO ARCHIVO_DETALLES (
+            archivo_id,
+            titulo,
+            fecha_publicacion,
+            descripcion,
+            palabras_clave
+        )
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(archivo_id)
+        DO UPDATE SET
+            titulo = excluded.titulo,
+            fecha_publicacion = excluded.fecha_publicacion,
+            descripcion = excluded.descripcion,
+            palabras_clave = excluded.palabras_clave
+    """, (
+        archivo_id,
+        titulo,
+        fecha,
+        descripcion,
+        palabras_clave
+    ))
+
+    conexion.commit()
+
+
+def obtener_detalles_archivo(conexion, archivo_id):
+    """Consulta los detalles de un archivo."""
+
+    resultado = conexion.execute("""
+        SELECT *
+        FROM ARCHIVO_DETALLES
+        WHERE archivo_id = ?
+    """, (archivo_id,)).fetchone()
+
+    return dict(resultado) if resultado else None
+
+
+
+def guardar_texto_pdf(conexion, archivo_id, paginas):
+    """Guarda el texto extraído de cada página del PDF."""
+
+    conexion.execute("""
+        DELETE FROM PAGINAS
+        WHERE archivo_id = ?
+    """, (archivo_id,))
+
+    for pagina in paginas:
+        original = pagina.get("texto_original", "")
+
+        normalizado = pagina.get(
+            "texto_normalizado",
+            original.lower()
+        )
+
+        conexion.execute("""
+            INSERT INTO PAGINAS (
+                archivo_id,
+                numero_pagina,
+                texto_original,
+                texto_normalizado
+            )
+            VALUES (?, ?, ?, ?)
+        """, (
+            archivo_id,
+            pagina["numero_pagina"],
+            original,
+            normalizado
+        ))
+
+    conexion.commit()
+
+
+def obtener_paginas_archivo(conexion, archivo_id):
+    """Obtiene todas las páginas de un archivo."""
+
+    resultados = conexion.execute("""
+        SELECT *
+        FROM PAGINAS
+        WHERE archivo_id = ?
+        ORDER BY numero_pagina
+    """, (archivo_id,)).fetchall()
+
+    return [dict(fila) for fila in resultados]
+
+
+def obtener_texto_archivo(conexion, archivo_id):
+    """Une el texto de todas las páginas de un archivo."""
+
+    resultados = conexion.execute("""
+        SELECT texto_original
+        FROM PAGINAS
+        WHERE archivo_id = ?
+        ORDER BY numero_pagina
+    """, (archivo_id,)).fetchall()
+
+    return "\n".join(
+        fila["texto_original"] or ""
+        for fila in resultados
+    )
+
+
+def guardar_datos_extraidos(conexion, archivo_id, datos):
+    """Guarda título, fecha y autores extraídos del PDF."""
+
+    titulo = datos.get("titulo")
+    fecha = datos.get(
+        "fecha_publicacion",
+        "No especificado"
+    )
+
+    autores = datos.get("autores", [])
+
+    if not autores and datos.get("autor"):
+        if datos["autor"] != "No especificado":
+            autores = [datos["autor"]]
+
+    insertar_archivo_detalles(
+        conexion,
+        archivo_id,
+        titulo=titulo,
+        fecha_publicacion=fecha
+    )
+
+    registrar_autores_archivo(
+        conexion,
+        archivo_id,
+        autores
+    )
+
+    conexion.commit()
+
+
+def obtener_documentos_para_busqueda(conexion):
+    """Obtiene los documentos y su contenido para el buscador."""
+
+    resultados = conexion.execute("""
+        SELECT
+            A.archivo_id,
+            A.titulo,
+            A.ruta_local AS ruta,
+            A.nombre_original,
+            A.nombre_almacenado,
+            F.fecha_publicacion AS fecha,
+            GROUP_CONCAT(DISTINCT AU.nombre) AS autor,
+            GROUP_CONCAT(P.texto_normalizado, ' ') AS contenido
+        FROM ARCHIVO A
+        LEFT JOIN FECHA F
+            ON A.fecha_id = F.fecha_id
+        LEFT JOIN ARCHIVO_AUTOR AA
+            ON A.archivo_id = AA.archivo_id
+        LEFT JOIN AUTOR AU
+            ON AA.autor_id = AU.autor_id
+        LEFT JOIN PAGINAS P
+            ON A.archivo_id = P.archivo_id
+        GROUP BY A.archivo_id
+        ORDER BY A.titulo
+    """).fetchall()
+
+    return [dict(fila) for fila in resultados]
+
+
+def buscar_archivos_por_titulo(conexion, consulta):
+    """Busca archivos por título."""
+
+    resultados = conexion.execute("""
+        SELECT *
+        FROM ARCHIVO
+        WHERE titulo LIKE ?
+        ORDER BY titulo
+    """, (f"%{consulta}%",)).fetchall()
+
+    return [dict(fila) for fila in resultados]
+
+
+def buscar_en_contenido(conexion, consulta):
+    """Busca palabras dentro del texto de las páginas."""
+
+    resultados = conexion.execute("""
+        SELECT DISTINCT
+            A.archivo_id,
+            A.titulo,
+            A.ruta_local,
+            P.numero_pagina,
+            P.texto_original
+        FROM PAGINAS P
+        INNER JOIN ARCHIVO A
+            ON P.archivo_id = A.archivo_id
+        WHERE P.texto_normalizado LIKE ?
+        ORDER BY A.titulo, P.numero_pagina
+    """, (f"%{consulta.lower()}%",)).fetchall()
+
+    return [dict(fila) for fila in resultados]
+
+
+def agregar_bookmark(conexion, archivo_id):
+    """Agrega un marcador a un archivo."""
+
+    conexion.execute("""
+        INSERT INTO BOOKMARK(archivo_id, fecha_creacion)
+        VALUES (?, ?)
+    """, (
+        archivo_id,
+        datetime.now().isoformat(timespec="seconds")
+    ))
+
+    conexion.commit()
+
+
+def obtener_bookmarks(conexion):
+    """Consulta los archivos guardados como marcadores."""
+
+    resultados = conexion.execute("""
+        SELECT
+            B.bookmark_id,
+            B.fecha_creacion,
+            A.archivo_id,
+            A.titulo,
+            A.ruta_local
+        FROM BOOKMARK B
+        INNER JOIN ARCHIVO A
+            ON B.archivo_id = A.archivo_id
+        ORDER BY B.fecha_creacion DESC
+    """).fetchall()
+
+    return [dict(fila) for fila in resultados]
+
+
+def eliminar_bookmark(conexion, bookmark_id):
+    """Elimina un marcador."""
+
+    conexion.execute("""
+        DELETE FROM BOOKMARK
+        WHERE bookmark_id = ?
+    """, (bookmark_id,))
+
+    conexion.commit()
+
+# CARPETAS
+
+def insertar_carpeta(conexion, nombre):
+    """Crea una carpeta."""
+
+    conexion.execute("""
+        INSERT OR IGNORE INTO CARPETA(
+            nombre,
+            fecha_creacion
+        )
+        VALUES (?, ?)
+    """, (
+        nombre.strip(),
+        datetime.now().isoformat(timespec="seconds")
+    ))
+
+    conexion.commit()
+
+
+def obtener_carpetas(conexion):
+    """Obtiene todas las carpetas."""
+
+    resultados = conexion.execute("""
+        SELECT *
+        FROM CARPETA
+        ORDER BY nombre
+    """).fetchall()
+
+    return [dict(fila) for fila in resultados]
 
 # DESCARGAS
-def ver_archivos_descarga(conn) -> list:
-    query_vad = """
-    SELECT
-        ARCHIVO.archivo_id,
-        ARCHIVO.titulo,
-        AUTOR.nombre,
-        FECHA.fecha_publicacion
-    FROM DESCARGA
-    INNER JOIN ARCHIVO ON DESCARGA.archivo_id = ARCHIVO.archivo_id
-    LEFT JOIN ARCHIVO_AUTOR ON ARCHIVO.archivo_id = ARCHIVO_AUTOR.archivo_id
-    LEFT JOIN AUTOR ON ARCHIVO_AUTOR.autor_id = AUTOR.autor_id
-    INNER JOIN FECHA ON ARCHIVO.fecha_id = FECHA.fecha_id
-    ORDER BY ARCHIVO.titulo;
-    """
-    return retrieve_data_with_query(conn, query_vad)
 
-def remover_descarga(conn, archivo_id):
-    conn.execute("DELETE FROM DESCARGA WHERE descarga_id = ?", (archivo_id,))
-    conn.commit()
-    
-def vaciar_lista(conn):
-    conn.execute("DELETE FROM DESCARGA")
-    conn.commit()
+def registrar_descarga(conexion, archivo_id, ruta_descarga=None):
+    """Registra la descarga de un documento."""
 
-# PARA CASOS ESPECIALES
-def casos_especiales(conn):
-    cur = conn.cursor()
-    
-    buscar_autor = cur.execute("SELECT autor_id FROM AUTOR WHERE nombre = ?", ("No especificado",)).fetchone() 
-    if buscar_autor is None:
-        autor_datos = {"nombre": "No especificado"}
-        autor = create_insert_statement("AUTOR", autor_datos)
-        cur.execute(autor, tuple(autor_datos.values())) 
-    
-    buscar_fecha = conn.execute("SELECT fecha_id FROM FECHA WHERE fecha_publicacion = ?", ("No especificado",)).fetchone()
-    if buscar_fecha is None:
-        fecha_datos = {"fecha_publicacion": "No especificado"}
-        fecha = create_insert_statement("FECHA", fecha_datos)
-        cur.execute(fecha, tuple(fecha_datos.values()))
-        
-    conn.commit()
+    conexion.execute("""
+        INSERT INTO DESCARGA(
+            archivo_id,
+            fecha_descarga,
+            ruta_descarga
+        )
+        VALUES (?, ?, ?)
+    """, (
+        archivo_id,
+        datetime.now().isoformat(timespec="seconds"),
+        ruta_descarga
+    ))
 
-def show_rows(rows: list):
-    """ Print the rows retrieved from the database as a table """
-    df = pd.DataFrame(rows)
-    print(df)
+    conexion.commit()
 
-def close_database(conn):
-    """ Close the database connection """
-    conn.close()
-    
-def main():
-    """ Main function """
-    db_path = os.path.join(os.path.dirname(__file__), 'actas.db')
-    conn = create_database(db_path)
-    casos_especiales(conn)
-    
-    # show the tables in the database
-    print("Tables in the database:")
-    tables = retrieve_data_with_query(conn, "SELECT name FROM sqlite_master WHERE type='table';")
-    show_rows(tables)
 
-    close_database(conn)
+def obtener_descargas(conexion):
+    """Consulta el historial de descargas."""
+
+    resultados = conexion.execute("""
+        SELECT
+            D.*,
+            A.titulo,
+            A.nombre_original
+        FROM DESCARGA D
+        INNER JOIN ARCHIVO A
+            ON D.archivo_id = A.archivo_id
+        ORDER BY D.fecha_descarga DESC
+    """).fetchall()
+
+    return [dict(fila) for fila in resultados]
+
+# ELIMINACIÓN DE ARCHIVOS
+
+def eliminar_archivo(conexion, archivo_id):
+    """Elimina un archivo y sus relaciones dependientes."""
+
+    conexion.execute("""
+        DELETE FROM ARCHIVO
+        WHERE archivo_id = ?
+    """, (archivo_id,))
+
+    conexion.commit()
+
+# ESTADÍSTICAS
+
+
+def obtener_estadisticas(conexion):
+    """Devuelve el total de registros de las tablas principales."""
+
+    tablas = [
+        "URL",
+        "AUTOR",
+        "FECHA",
+        "ARCHIVO",
+        "ARCHIVO_AUTOR",
+        "ARCHIVO_DETALLES",
+        "PAGINAS"
+    ]
+
+    estadisticas = {}
+
+    for tabla in tablas:
+        resultado = conexion.execute(
+            f"SELECT COUNT(*) AS total FROM {tabla}"
+        ).fetchone()
+
+        estadisticas[tabla.lower()] = resultado["total"]
+
+    return estadisticas
+
+# PRUEBA DEL MÓDULO
 
 if __name__ == "__main__":
-    main()
+    conexion = None
+
+    try:
+        conexion = open_database()
+
+        print("Base de datos:", DB_PATH)
+        print("Conexión correcta.")
+
+        estadisticas = obtener_estadisticas(conexion)
+
+        print("\nEstadísticas:")
+
+        for tabla, total in estadisticas.items():
+            print(f"{tabla}: {total}")
+
+    except sqlite3.Error as error:
+        print("Error de SQLite:", error)
+
+    finally:
+        close_database(conexion)
