@@ -1,13 +1,63 @@
 import requests
 from bs4 import BeautifulSoup
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, urlsplit, urlunsplit
 import os
 import hashlib
 
 CARPETA_PDF = "pdfs"
-lista_pdfs_descargados = []
+
 def calcular_hash(contenido):
     return hashlib.sha256(contenido).hexdigest()
+
+def normalizar_url(url: str) -> str:
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError("La URL no puede estar vacía.")
+
+    url = url.strip()
+
+    if "://" not in url:
+        url = "https://" + url
+
+    parsed = urlsplit(url)
+
+    if parsed.scheme.lower() not in ("http", "https"):
+        raise ValueError("El protocolo de la URL no es válido.")
+
+    if not parsed.hostname:
+        raise ValueError("La URL no contiene un dominio válido.")
+
+    scheme = parsed.scheme.lower()
+    hostname = parsed.hostname.lower()
+
+    try:
+        port = parsed.port
+    except ValueError:
+        raise ValueError("El puerto de la URL no es válido.")
+
+    if (scheme == "http" and port == 80) or (
+        scheme == "https" and port == 443
+    ):
+        port = None
+
+    if ":" in hostname and not hostname.startswith("["):
+        hostname = f"[{hostname}]"
+
+    netloc = hostname
+
+    if port is not None:
+        netloc += f":{port}"
+
+    path = parsed.path.rstrip("/") or "/"
+
+    url_normalizada = urlunsplit((
+        scheme,
+        netloc,
+        path,
+        parsed.query,
+        ""
+    ))
+
+    return url_normalizada
 
 def buscar_pdfs(url):
     try:
@@ -39,7 +89,8 @@ def buscar_pdfs(url):
 def descargar_pdfs(enlaces, url):
     os.makedirs(CARPETA_PDF, exist_ok=True)
     hashes_existentes = {}
-
+    url_normalizado = normalizar_url(url)
+    lista_datos = {"url_pegado": url, "url_normalizado":url_normalizado, "pdfs":[]}
     for nombre_archivo in os.listdir(CARPETA_PDF):
 
         ruta = os.path.join(CARPETA_PDF, nombre_archivo)
@@ -100,19 +151,19 @@ def descargar_pdfs(enlaces, url):
             hashes_existentes[hash_nuevo] = nombre
             
             pdf_descargado = {
-                "url_pegado": url,
                 "texto_enlace": documento['texto_enlace'],
                 "url_encontrado": enlace,
                 "ruta_local": ruta,
                 "hash_sha256": hash_nuevo  
             }
             
-            lista_pdfs_descargados.append(pdf_descargado)
+            lista_datos["pdfs"].append(pdf_descargado)
 
             print("PDF descargado correctamente:", nombre)
 
         except requests.RequestException as error:
             print("Error al descargar el documento:", error)
+    return lista_datos
 
 def main():
 

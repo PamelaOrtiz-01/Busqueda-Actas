@@ -1,5 +1,4 @@
 import os
-import json
 import re
 from pdf_text_extract import extract_text_from_pdf
 
@@ -30,7 +29,7 @@ def crear_indice():
     for archivo in archivos:
         if archivo.lower().endswith(".pdf"):
             ruta = os.path.join(CARPETA_PDF, archivo)            
-            lista_paginas = extract_text_from_pdf (ruta)
+            lista_paginas = extract_text_from_pdf(ruta)
             paginas_limpias = limpiar_texto(lista_paginas)
             indice.append(
                 {

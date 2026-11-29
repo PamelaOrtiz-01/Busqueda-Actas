@@ -4,15 +4,13 @@ import os
 from flask import Flask, redirect, render_template, render_template_string, request, session, url_for
 from buscador import cargar_indice, buscar_documentos
 from scraper import buscar_pdfs, descargar_pdfs
+import actas_sqlite as db
 
 app = Flask(__name__)
 
 @app.route("/", methods=["GET", "POST"])
 def inicio():
-    consulta = ""
-    resultados = []
     mensaje = ""
-
     if request.method == "POST":
         opcion = request.form.get("opcion")
         consulta = request.form.get("consulta", "").strip()
@@ -21,10 +19,7 @@ def inicio():
             mensaje = "Debes ingresar una consulta o una URL."
 
         elif opcion == "buscar":
-            resultados = buscar_documentos(
-                consulta,
-                cargar_indice()
-            )
+            return redirect(url_for("resultados", consulta=consulta))
 
         elif opcion == "url":
             try:
@@ -35,20 +30,28 @@ def inicio():
                     mensaje = f"{len(enlaces)} enlaces encontrados."
                 else:
                     mensaje = "No se encontraron archivos PDF en la URL."
-
             except Exception as e:
                 mensaje = f"Error durante la búsqueda: {e}"
 
-    return render_template(
-        "inicio.html",
-        consulta=consulta,
-        resultados=resultados,
-        mensaje=mensaje
-    )
+    return render_template("inicio.html",mensaje=mensaje)
     
 @app.route('/resultados')
 def resultados():
     """ Route to display the results from the consult """
+    """consulta = request.args.get("consulta", "").strip()
+    resultados = []
+
+    if consulta:
+        db_path = "actas.db"
+        conn = db.open_database(db_path)
+        try:
+            query = "SELECT * FROM PAGINAS"
+            rows = db.retrieve_data_with_query(conn, query)
+            resultados = buscar_documentos(consulta, rows)
+        finally:
+            db.close_database(conn)
+            
+    return render_template("resultados.html", consulta=consulta, resultados=resultados)"""
     return render_template("resultados.html")
 
 # MENU DE ARCHIVOS DISPONIBLES
