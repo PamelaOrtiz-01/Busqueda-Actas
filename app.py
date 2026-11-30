@@ -157,76 +157,85 @@ def archivos_disponibles():
     categoria = request.args.get('categoria')
     todos_archivos = []
     categorias = []
+    num_archivos_hist_anios = []
+    archivos_historial = []
+    archivos_hist_anios = []
+    archivos_sesiones = []
+    archivos_ses_anios = []
     conn = db.open_database()
-    # numero de archivos
-    query = """
-    SELECT COUNT(archivo_id) AS num_archivos FROM ARCHIVO;
-    """
-    resultados = db.retrieve_data_with_query(conn, query)
-    num_archivos = resultados[0]['num_archivos']
     
-    if num_archivos == 0:
-        mensaje = "No hay archivos registrados en el repositorio."
-    else:
-        # archivo_detalles y autor
-        query_archivos = """
-            SELECT
-                archivo.archivo_id,
-                archivo.texto_enlace,
-                archivo.categoria,
-                archivo.anio,
-                detalles.fecha_publicacion
-            FROM ARCHIVO AS archivo
-            LEFT JOIN ARCHIVO_DETALLES AS detalles
-                ON archivo.archivo_id = detalles.archivo_id
-            WHERE (? IS NULL OR archivo.categoria = ?)
-            ORDER BY archivo.anio DESC;
+    try:
+        # numero de archivos
+        query = """
+        SELECT COUNT(archivo_id) AS num_archivos FROM ARCHIVO;
         """
-        todos_archivos = db.retrieve_data_with_query_parameters(conn, query_archivos, (categoria, categoria))
+        resultados = db.retrieve_data_with_query(conn, query)
+        num_archivos = resultados[0]['num_archivos'] if resultados else 0
         
-        # contar archivos por año
-        query_archivos_anio = """
-        SELECT anio, COUNT(archivo_id) AS num_archivos
-        FROM ARCHIVO
-        GROUP BY anio;
-        """   
-        num_archivos_hist_anios = db.retrieve_data_with_query(conn, query_archivos_anio) 
+        if num_archivos == 0:
+            mensaje = "No hay archivos registrados en el repositorio."
+        else:
+            # archivo_detalles y autor
+            query_archivos = """
+                SELECT
+                    archivo.archivo_id,
+                    archivo.texto_enlace,
+                    archivo.categoria,
+                    archivo.anio,
+                    archivo.url_encontrado,
+                    detalles.fecha_publicacion
+                FROM ARCHIVO AS archivo
+                LEFT JOIN ARCHIVO_DETALLES AS detalles
+                    ON archivo.archivo_id = detalles.archivo_id
+                WHERE (? IS NULL OR archivo.categoria = ?)
+                ORDER BY archivo.anio DESC;
+            """
+            todos_archivos = db.retrieve_data_with_query_parameters(conn, query_archivos, (categoria, categoria))
+            
+            # contar archivos por año
+            query_archivos_anio = """
+            SELECT anio, COUNT(archivo_id) AS num_archivos
+            FROM ARCHIVO
+            GROUP BY anio;
+            """   
+            num_archivos_hist_anios = db.retrieve_data_with_query(conn, query_archivos_anio) 
+            
+            # numero de archivos por historial
+            query_historial = """
+            SELECT COUNT(archivo_id) AS num_archivos
+            FROM ARCHIVO
+            WHERE categoria = "HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023";
+            """    
+            archivos_historial = db.retrieve_data_with_query(conn, query_historial)
         
-        # numero de archivos por historial
-        query_historial = """
-        SELECT COUNT(archivo_id) AS num_archivos
-        FROM ARCHIVO
-        WHERE categoria = "HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023";
-        """    
-        archivos_historial = db.retrieve_data_with_query(conn, query_historial)
-    
-        # listar años de historial
-        query_historial_anios = """
-        SELECT DISTINCT anio
-        FROM ARCHIVO
-        WHERE categoria = 'HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023'
-        ORDER BY anio;
-        """   
-        archivos_hist_anios = db.retrieve_data_with_query(conn, query_historial_anios)       
-    
-        # numero de archivos por sesiones
-        query_sesiones = """
-        SELECT COUNT(archivo_id) AS num_archivos
-        FROM ARCHIVO
-        WHERE categoria = "ACUERDOS DE SESIONES DEL H. COLEGIO DE LA FACULTAD INTERDISCIPLINARÍA DE INGENIERÍA";
-        """    
-        archivos_sesiones = db.retrieve_data_with_query(conn, query_sesiones)
+            # listar años de historial
+            query_historial_anios = """
+            SELECT DISTINCT anio
+            FROM ARCHIVO
+            WHERE categoria = 'HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023'
+            ORDER BY anio;
+            """   
+            archivos_hist_anios = db.retrieve_data_with_query(conn, query_historial_anios)       
         
-        # listar años de sesiones
-        query_sesiones_anios = """
-        SELECT DISTINCT anio
-        FROM ARCHIVO
-        WHERE categoria = 'ACUERDOS DE SESIONES DEL H. COLEGIO DE LA FACULTAD INTERDISCIPLINARÍA DE INGENIERÍA'
-        ORDER BY anio;
-        """   
-        archivos_ses_anios = db.retrieve_data_with_query(conn, query_sesiones_anios)      
-    
-    db.close_database(conn)
+            # numero de archivos por sesiones
+            query_sesiones = """
+            SELECT COUNT(archivo_id) AS num_archivos
+            FROM ARCHIVO
+            WHERE categoria = "ACUERDOS DE SESIONES DEL H. COLEGIO DE LA FACULTAD INTERDISCIPLINARÍA DE INGENIERÍA";
+            """    
+            archivos_sesiones = db.retrieve_data_with_query(conn, query_sesiones)
+            
+            # listar años de sesiones
+            query_sesiones_anios = """
+            SELECT DISTINCT anio
+            FROM ARCHIVO
+            WHERE categoria = 'ACUERDOS DE SESIONES DEL H. COLEGIO DE LA FACULTAD INTERDISCIPLINARÍA DE INGENIERÍA'
+            ORDER BY anio;
+            """   
+            archivos_ses_anios = db.retrieve_data_with_query(conn, query_sesiones_anios)
+            pass      
+    finally:
+        db.close_database(conn)
     return render_template('archivos_disponibles.html', mensaje=mensaje, num_archivos=num_archivos, num_archivos_hist_anios=num_archivos_hist_anios,
                            todos_archivos=todos_archivos, archivos_historial=archivos_historial, archivos_hist_anios=archivos_hist_anios,
                            archivos_sesiones=archivos_sesiones, archivos_ses_anios=archivos_ses_anios)

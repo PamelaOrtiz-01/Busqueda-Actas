@@ -45,12 +45,6 @@ def crear_base_datos():
                 texto_normalizado TEXT NOT NULL,
                 FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
             );
-
-            CREATE TABLE IF NOT EXISTS DESCARGA (
-                descarga_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                archivo_id INTEGER NOT NULL UNIQUE,
-                FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
-            );
         """)
 
         conn.commit()

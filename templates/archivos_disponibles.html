@@ -60,7 +60,6 @@
                                                 onclick="window.location.href='{{ url_for('archivos_disponibles', categoria='LINEAMIENTOS PARA LA ELABORACIÓN DE PLANES DE TRABAJO E INFORMES SEMESTRALES') }}'">
                                             <div class="bookmark-folder-icon" style="flex-shrink: 0;">▣</div>
                                             <div class="bookmark-folder-name" style="flex: 1; min-width: 0; overflow-wrap: anywhere;">LINEAMIENTOS PARA LA ELABORACIÓN DE PLANES DE TRABAJO E INFORMES SEMESTRALES</div>
-                                            <div class="bookmark-folder-count" style="flex-shrink: 0;">1</div>
                                         </button>
 
                                         <button type="button"
@@ -70,7 +69,6 @@
                                                 onclick="window.location.href='{{ url_for('archivos_disponibles', categoria='PORCENTAJE PARA ASIGNAR CALIFICACIÓN EN EXAMEN POR OPOSICIÓN PARA PLAZA DE TÉCNICO ACADÉMICO') }}'">
                                             <div class="bookmark-folder-icon" style="flex-shrink: 0;">▣</div>
                                             <div class="bookmark-folder-name" style="flex: 1; min-width: 0; overflow-wrap: anywhere;">PORCENTAJE PARA ASIGNAR CALIFICACIÓN EN EXAMEN POR OPOSICIÓN PARA PLAZA DE TÉCNICO ACADÉMICO</div>
-                                            <div class="bookmark-folder-count" style="flex-shrink: 0;">1</div>
                                         </button>
 
                                         {% for item in archivos_hist_anios %}
@@ -119,7 +117,7 @@
                                     <!-- AHORA USA GRID CON EL CSS -->
                                     <div style="align-self: stretch; flex-direction: column; justify-content: flex-start; align-items: flex-start; display: inline-flex">
                                         <div style="align-self: stretch; flex-direction: column; justify-content: center; align-items: flex-start; display: flex">
-                                            <a href="{{ url_for('pdf_details', pdf_id=archivo['archivo_id']) }}" style="align-self: stretch; height: 369.33px; padding: 21px 18px; position: relative; background: linear-gradient(145deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 45%), 
+                                            <a href="{{ archivo['url_encontrado'] }}" target="_blank" style="align-self: stretch; height: 369.33px; padding: 21px 18px; position: relative; background: linear-gradient(145deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 45%), 
                                                     linear-gradient(160deg, #17658A 0%, #142B49 100%); box-shadow: 0px 8px 20px rgba(23,47,69,0.16); overflow: hidden; flex-direction: column; justify-content: space-between; align-items: flex-start; display: flex; cursor: pointer; text-decoration: none; color: inherit;">
                                                 <div style="width: 39px; height: 39px; border-radius: 50%; outline: 0.80px rgba(255,255,255,0.50) solid; flex-direction: column; justify-content: center; align-items: center; display: inline-flex">
                                                     <div style="color: white; font-size: 12px; font-family: Libertinus Sans; font-weight: 700;">PDF</div>
@@ -139,7 +137,7 @@
                                             </div>
 
                                             <div style="padding-top: 5px;">
-                                                <a href="{{ url_for('pdf_details', pdf_id=archivo['archivo_id']) }}"
+                                                <a href="{{ archivo['url_encontrado'] }}" target="_blank"
                                                 style="color: #183F64; font-size: 15px; font-family: Libertinus Sans; font-weight: 700; line-height: 20.25px; text-decoration: none;">
                                                     {{ archivo['texto_enlace'] }}
                                                 </a>
