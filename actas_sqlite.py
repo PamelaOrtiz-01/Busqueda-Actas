@@ -124,7 +124,6 @@ def open_database():
 
     return conexion
 
-
 def close_database(conexion):
     """Cierra la conexión a la base de datos."""
 
@@ -168,6 +167,16 @@ def retrieve_data_with_query(conn, query: str) -> list:
     rows = [dict(zip(fields, row)) for row in cur.fetchall()]
     return rows  
 
+def retrieve_data_with_query_parameters(conn, query: str, parameters=()) -> list:
+    """ Retrieve data from the database using a custom SQL query
+    Returns a list of dictionaries, where each dictionary represents a row in the result set.
+    """
+    cur = conn.cursor()
+    cur.execute(query, parameters)
+    fields = [description[0] for description in cur.description]
+    rows = [dict(zip(fields, row)) for row in cur.fetchall()]
+    return rows  
+
 def guardar_archivos(conn, url_id, lista_datos:list):
     lista_archivos_id = []
     for dict in lista_datos:
@@ -203,6 +212,21 @@ def guardar_contenido(conn, archivo_id, lista_datos:list):
         conn.rollback()
         print(f"Error al guardar las páginas: {e}")
         
+def guardar_autor(conn, nombre):
+    nombre_revision = nombre.strip()
+    if nombre_revision == "":
+        nombre_revision = "Sin especificar"
+        
+    query = """
+        SELECT autor_id FROM AUTOR WHERE nombre = ?
+    """
+    resultado = retrieve_data_with_query_parameters(conn, query, (nombre_revision,))
+
+    if resultado:
+        return resultado[0]['autor_id']
+
+    datos_autor = {"nombre": nombre_revision}
+    return insert_data(conn, "AUTOR", datos_autor)
 
 def obtener_urls(conexion):
     """Obtiene todas las URL registradas."""

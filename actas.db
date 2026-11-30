@@ -67,3 +67,6 @@ CREATE TABLE DESCARGA (
     archivo_id INTEGER NOT NULL UNIQUE,
     FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
 );
+
+INSERT INTO AUTOR (nombre)
+VALUES ('Sin especificar');
