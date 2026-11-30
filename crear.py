@@ -18,11 +18,6 @@ def crear_base_datos():
                 url_pegado TEXT NOT NULL UNIQUE
             );
 
-            CREATE TABLE IF NOT EXISTS CARPETA (
-                carpeta_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nombre TEXT NOT NULL UNIQUE
-            );
-
             CREATE TABLE IF NOT EXISTS ARCHIVO (
                 archivo_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 url_id INTEGER NOT NULL,
@@ -49,16 +44,6 @@ def crear_base_datos():
                 texto_original TEXT NOT NULL,
                 texto_normalizado TEXT NOT NULL,
                 FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
-            );
-
-            CREATE TABLE IF NOT EXISTS BOOKMARK (
-                bookmark_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                archivo_id INTEGER NOT NULL,
-                carpeta_id INTEGER NOT NULL,
-                fecha_guardado TEXT NOT NULL,
-                FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id),
-                FOREIGN KEY (carpeta_id) REFERENCES CARPETA(carpeta_id),
-                UNIQUE (archivo_id, carpeta_id)
             );
 
             CREATE TABLE IF NOT EXISTS DESCARGA (

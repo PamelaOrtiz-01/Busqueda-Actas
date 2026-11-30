@@ -64,7 +64,7 @@ def inicio():
                             db.close_database(conn)
                             
                     mensaje = f"{num_resultados} enlaces encontrados. {num_existentes} archivos preexistentes."   
-                    return redirect(url_for("resultados", solo_id=solo_id, num_descargas=num_descargas))
+                    return redirect(url_for("archivos_encontrados", solo_id=solo_id, num_descargas=num_descargas))
 
                 else:
                     mensaje = "No se encontraron archivos PDF en la URL proporcionada."   
@@ -82,15 +82,42 @@ def archivos_encontrados():
     ids = []
     for id in lista_archivo_id:
         ids.append(int(id))
-    signos = ', '.join(['?'] * len(ids))
-    query = f"""
-        SELECT *
-        FROM ARCHIVO
-        WHERE archivo_id IN ({signos});
-    """
+    
+    resultados_pagina = 12
+    pagina = request.args.get("pagina", 1, type=int)
+    
+    archivos = len(ids)
+    resultado = archivos / resultados_pagina
+    entero = int(resultado)
+    decimal = resultado - entero
+
+    total_paginas = entero
+    if decimal > 0:
+        total_paginas += 1
+        
+    if total_paginas == 0:
+        total_paginas = 1
+
+    if pagina < 1:
+        pagina = 1
+
+    if pagina > total_paginas:
+        pagina = total_paginas
+
+    offset = (pagina - 1) * resultados_pagina
+    
+    if ids:
+        signos = ', '.join(['?'] * len(ids))
+
+        query = f"""
+            SELECT *
+            FROM ARCHIVO
+            WHERE archivo_id IN ({signos});
+            """
     rows = db.retrieve_data_with_query_parameters(conn, query, ids)
     db.close_database(conn)
-    return render_template('archivos_encontrados', num_descargas, rows=rows)
+    return render_template('archivos_encontrados.html', num_descargas=num_descargas, rows=rows, ids=ids,
+                           pagina=pagina, total_paginas=total_paginas)
     
 @app.route('/resultados')
 def resultados():
