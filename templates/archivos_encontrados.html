@@ -1,6 +1,6 @@
 
 {% extends "base.html" %}
-{% block title %}Archivos Disponibles | Repositorio Digital{% endblock %}
+{% block title %}Archivos Encontrados | Repositorio Digital{% endblock %}
 {% block body %}
     <div style="align-self: stretch; min-height: 496.13px; background: #F7F8FA; flex-direction: column; justify-content: flex-start; align-items: center; display: flex">
         <div class="contenedor-archivos" style="width: 1180px; padding-top: 44px; padding-bottom: 44px; flex-direction: column; justify-content: flex-start; align-items: flex-start; display: flex">
@@ -11,11 +11,11 @@
                     <div style="color: #E4810B; font-size: 10px; font-family: Montserrat; font-weight: 700; text-transform: uppercase; line-height: 15px; letter-spacing: 1.70px; word-wrap: break-word">REPOSITORIO digital</div>
 
                     <div style="width: 425.01px; height: 70px; padding-top: 7px; flex-direction: column; justify-content: flex-start; align-items: flex-start; display: flex">
-                        <div style="color: #1D293D; font-size: 42px; font-family: Libertinus Sans; font-weight: 700; line-height: 63px; word-wrap: break-word">Archivos disponibles</div>
+                        <div style="color: #1D293D; font-size: 42px; font-family: Libertinus Sans; font-weight: 700; line-height: 63px; word-wrap: break-word">Archivos encontrados</div>
                     </div>
 
                     <div style="width: 425.01px; height: 29px; max-width: 660px; padding-top: 8px; flex-direction: column; justify-content: flex-start; align-items: flex-start; display: flex">
-                        <div style="color: #667684; font-size: 12px; font-family: Montserrat; font-weight: 400; line-height: 20.40px; word-wrap: break-word">Consulta los documentos disponibles en el repositorio.</div>
+                        <div style="color: #667684; font-size: 12px; font-family: Montserrat; font-weight: 400; line-height: 20.40px; word-wrap: break-word">{{ num_descargas }} documentos añadidos al repositorio.</div>
                     </div>
                 </div>
             </div>
@@ -72,7 +72,7 @@
     <div class="paginacion">
         {% if pagina > 1 %}
             <a href="{{ url_for('archivos_encontrados', pagina=pagina-1, solo_id=ids, num_descargas=num_descargas) }}"
-            class="paginacion-item">
+            class="paginacion-item" >
                 <div>Anterior</div>
             </a>
         {% else %}

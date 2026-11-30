@@ -83,7 +83,7 @@ def archivos_encontrados():
     for id in lista_archivo_id:
         ids.append(int(id))
     
-    resultados_pagina = 12
+    resultados_pagina = 20
     pagina = request.args.get("pagina", 1, type=int)
     
     archivos = len(ids)
@@ -112,9 +112,14 @@ def archivos_encontrados():
         query = f"""
             SELECT *
             FROM ARCHIVO
-            WHERE archivo_id IN ({signos});
+            WHERE archivo_id IN ({signos})
+            ORDER BY archivo_id
+            LIMIT ? OFFSET ?;
             """
-    rows = db.retrieve_data_with_query_parameters(conn, query, ids)
+        resultados_finales = ids + [resultados_pagina, offset]
+        rows = db.retrieve_data_with_query_parameters(conn, query, resultados_finales)
+    else: 
+        rows = []
     db.close_database(conn)
     return render_template('archivos_encontrados.html', num_descargas=num_descargas, rows=rows, ids=ids,
                            pagina=pagina, total_paginas=total_paginas)
@@ -149,6 +154,9 @@ def resultados():
 def archivos_disponibles():
     """ Route to display the available files in the repository """
     mensaje = ""
+    categoria = request.args.get('categoria')
+    todos_archivos = []
+    categorias = []
     conn = db.open_database()
     # numero de archivos
     query = """
@@ -162,14 +170,19 @@ def archivos_disponibles():
     else:
         # archivo_detalles y autor
         query_archivos = """
-        SELECT
-            archivo.texto_enlace,
-            autor.nombre,
-            detalles.fecha_publicacion
-        FROM ARCHIVO AS archivo
-        LEFT JOIN ARCHIVO_DETALLES AS detalles ON archivo.archivo_id = detalles.archivo_id;
-        """    
-        todos_archivos = db.retrieve_data_with_query(conn, query_archivos)
+            SELECT
+                archivo.archivo_id,
+                archivo.texto_enlace,
+                archivo.categoria,
+                archivo.anio,
+                detalles.fecha_publicacion
+            FROM ARCHIVO AS archivo
+            LEFT JOIN ARCHIVO_DETALLES AS detalles
+                ON archivo.archivo_id = detalles.archivo_id
+            WHERE (? IS NULL OR archivo.categoria = ?)
+            ORDER BY archivo.anio DESC;
+        """
+        todos_archivos = db.retrieve_data_with_query_parameters(conn, query_archivos, (categoria, categoria))
         
         # contar archivos por año
         query_archivos_anio = """

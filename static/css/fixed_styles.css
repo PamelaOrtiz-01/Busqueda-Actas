@@ -266,6 +266,15 @@ html, body {
     align-items: start !important;
 }
 
+.archivos-disponibles-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    width: 100%;
+    flex-direction: unset !important;
+    align-items: start !important;
+}
+
 /* Lo de las páginas */
 .paginacion {
     width: calc(100% - 48px);
@@ -1176,139 +1185,6 @@ html, body {
   font-size: 11px;
 }
 
-/*
-.bookmarks-layout {
-  display: grid;
-  grid-template-columns: 265px minmax(0, 1fr);
-  gap: 38px;
-  margin-top: 34px;
-}
-
-.bookmarks-sidebar {
-  align-self: start;
-  border-top: 4px solid #004990;
-  background: white;
-  box-shadow: 0 5px 20px rgb(24 49 72 / .08);
-}
-
-.bookmarks-sidebar-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid #dce4e9;
-  padding: 16px;
-  color: #213f5b;
-  font-size: 11px;
-  text-transform: uppercase;
-}
-
-.bookmarks-sidebar-title span {
-  display: grid;
-  min-width: 24px;
-  height: 24px;
-  place-items: center;
-  border-radius: 50%;
-  background: #eaf2f8;
-  color: #004990;
-  font-size: 9px;
-}
-
-.bookmark-folder-tree {
-  padding-block: 7px;
-}
-
-.bookmark-folder-tree button {
-  display: grid;
-  width: 100%;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 7px;
-  padding: 11px 15px;
-  color: #506577;
-  font-size: 10px;
-  text-align: left;
-}
-
-.bookmark-folder-tree button:hover,
-.bookmark-folder-tree button.active {
-  background: #edf4f8;
-  color: #004990;
-  font-weight: 700;
-}
-
-.bookmark-folder-tree small {
-  color: #87949d;
-  font-size: 9px;
-}
-
-.folder-icon {
-  color: #e4810b;
-  font-size: 12px;
-}
-
-.new-folder-form {
-  display: grid;
-  gap: 8px;
-  border-top: 1px solid #dce4e9;
-  padding: 16px;
-}
-
-.new-folder-form strong {
-  color: #42586a;
-  font-size: 9px;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.new-folder-form input,
-.new-folder-form select {
-  min-width: 0;
-  border: 1px solid #d4dde3;
-  background: white;
-  padding: 10px;
-  color: #344d62;
-  font-size: 10px;
-  outline: none;
-}
-
-.new-folder-form button {
-  background: #004990;
-  padding: 10px;
-  color: white;
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.bookmark-content-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  border-bottom: 1px solid #d8e0e5;
-  padding-bottom: 15px;
-}
-
-.bookmark-content-heading span {
-  color: #e4810b;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: .11em;
-  text-transform: uppercase;
-}
-
-.bookmark-content-heading h2 {
-  margin-top: 4px;
-  color: #1d3f61;
-  font-family: 'Libertinus Sans', sans-serif;
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.bookmark-content-heading small {
-  color: #75838d;
-  font-size: 10px;
-}
-*/
 .save-dialog-backdrop {
   position: fixed;
   z-index: 100;
