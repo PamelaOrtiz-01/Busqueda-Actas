@@ -2,7 +2,6 @@ import argparse
 import os
 import re
 from PyPDF2 import PdfReader
-from extractor_texto import extract_text_from_pdf
 
 CARPETA_PDF = "pdfs"
 ARCHIVO_INDICE = "indice.json"
@@ -84,9 +83,7 @@ def crear_indice():
 def buscar_datos(lista_paginas):
     lista_datos =[]
     
-    for documento in indice:
-        ruta = documento[0]
-        paginas = documento[1]
+    for documento in lista_paginas:
 
         primeras_paginas = paginas[:3]
 

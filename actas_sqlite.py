@@ -218,7 +218,7 @@ def guardar_autor(conn, nombre):
         nombre_revision = "Sin especificar"
         
     query = """
-        SELECT autor_id FROM AUTOR WHERE nombre = ?
+        SELECT autor_id FROM AUTOR WHERE nombre = ?;
     """
     resultado = retrieve_data_with_query_parameters(conn, query, (nombre_revision,))
 
@@ -228,6 +228,41 @@ def guardar_autor(conn, nombre):
     datos_autor = {"nombre": nombre_revision}
     return insert_data(conn, "AUTOR", datos_autor)
 
+def agregar_cola_descargas(conn, archivo):
+    query = """
+        SELECT archivo_id FROM DESCARGA WHERE archivo_id = ?; 
+    """
+    resultado = retrieve_data_with_query_parameters(conn, query, (archivo,))
+    
+    if resultado:
+        return "El archivo ya está en la cola de descargas."
+    else:
+        archivo_id = {"archivo_id": archivo}
+        insert_data(conn, "DESCARGA", archivo_id)
+        return "El archivo se añadió a la cola de descargas."
+
+def remover_de_descargas(conn, lista_ids):
+    cur = conn.cursor()
+    for id in lista_ids:
+        query = "DELETE FROM DESCARGA WHERE archivo_id = ?;"
+        cur.execute(query, (id,))
+    conn.commit()
+
+def vaciar_lista(conn):
+    cur = conn.cursor()
+    query = "DELETE FROM DESCARGA;"
+    cur.execute(query, (id,))
+    conn.commit()
+
+# ESTE
+def descargar_archivos_queue(conn, lista_ids):
+    pass
+
+
+    
+    
+
+#here
 def obtener_urls(conexion):
     """Obtiene todas las URL registradas."""
 

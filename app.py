@@ -54,6 +54,7 @@ def inicio():
                                 
                                 # Hacer los inserts en las tablas AUTOR, ARCHIVO_AUTOR y ARCHIVO_DETALLES
                                 otros_datos = buscar_datos(paginas_texto)
+                                
                                 detalles_archivo = {
                                     "archivo_id": archivo['archivo_id'],
                                     "fecha_publicacion": otros_datos['fecha'],
@@ -121,6 +122,7 @@ def resultados():
             db.close_database(conn)
             
     return render_template("resultados.html", consulta=consulta, resultados=resultados)"""
+    #db.close_database(conn)
     return render_template("resultados.html")
 
 # MENU DE ARCHIVOS DISPONIBLES
@@ -174,13 +176,13 @@ def autores_disponibles():
     else:
         mensaje = "Consulta los archivos elaborados por los autores registrados en el repositorio digital."
         # listar autores
-        query = """
+        query_nombres = """
         SELECT nombre AS nombre_autores FROM AUTOR;
         """
-        nombre_autores = db.retrieve_data_with_query(conn, query)
+        nombre_autores = db.retrieve_data_with_query(conn, query_nombres)
             
         # archivo_detalles y autor
-        query = """
+        query_detalles = """
         SELECT
             detalles.titulo,
             autor.nombre,
@@ -189,14 +191,21 @@ def autores_disponibles():
         INNER JOIN ARCHIVO_AUTOR AS aa ON detalles.archivo_id = aa.archivo_id
         INNER JOIN AUTOR AS autor ON aa.autor_id = autor.autor_id;
         """
-        todos_archivos = db.retrieve_data_with_query(conn, query)
+        todos_archivos = db.retrieve_data_with_query(conn, query_detalles)
     
         # contar numero de archivos por autor
-        
+        query_archivos = """
+        SELECT autor.nombre, COUNT(DISTINCT aa.archivo_id) AS num_archivos
+        FROM AUTOR AS autor
+        INNER JOIN ARCHIVO_AUTOR AS aa ON autor.autor_id = aa.autor_id
+        GROUP BY autor.autor_id, autor.nombre;
+        """
+        archivos_autor = db.retrieve_data_with_query(conn, query_archivos)
     
     db.close_database(conn)
     return render_template("autores_disponibles.html", mensaje=mensaje, num_autores=num_autores,
-                            nombre_autores=nombre_autores, todos_archivos=todos_archivos)
+                            nombre_autores=nombre_autores, todos_archivos=todos_archivos,
+                            archivos_autor=archivos_autor)
 
 @app.route('/anios_disponibles')
 def anios_disponibles():
@@ -218,16 +227,16 @@ def anios_disponibles():
     else:
         mensaje = "Consulta los archivos elaborados en una fecha especifica."
         # listar autores
-        query = """
+        query_anios = """
         SELECT DISTINCT strftime('%Y', fecha_publicacion) AS anio
         FROM ARCHIVO_DETALLES
         WHERE fecha_publicacion IS NOT NULL
         ORDER BY anio;
         """
-        lista_anios = db.retrieve_data_with_query(conn, query)
+        lista_anios = db.retrieve_data_with_query(conn, query_anios)
             
         # archivo_detalles y autor
-        query = """
+        query_detalles = """
         SELECT
             detalles.titulo,
             autor.nombre,
@@ -236,53 +245,95 @@ def anios_disponibles():
         INNER JOIN ARCHIVO_AUTOR AS aa ON detalles.archivo_id = aa.archivo_id
         INNER JOIN AUTOR AS autor ON aa.autor_id = autor.autor_id;
         """
-        todos_archivos = db.retrieve_data_with_query(conn, query)
+        todos_archivos = db.retrieve_data_with_query(conn, query_detalles)
     
-    
-    # contar numero de archivos por año
-    return render_template("anios_disponibles.html")
-
-# Pagina individual del autor
-@app.route('/autor')
-def autor():
-    """ Route to display files by an author """
-    # archivo_detalles y autor
-    # consultar con el autor_id
-    return render_template("autor_individual.html")
-
-# Pagina individual del año
-@app.route('/anio')
-def anio():
-    """ Route to display files by a specific year """
-    # archivo_detalles y autor
-    # consultar con fecha_publicacion
-    return render_template("anio_individual.html")
+        # contar numero de archivos por año
+        query_archivos_anio = """
+            SELECT strftime('%Y', fecha_publicacion) AS anio, 
+            COUNT(archivo_id) AS num_archivos
+            FROM ARCHIVO_DETALLES
+            WHERE fecha_publicacion IS NOT NULL
+            GROUP BY anio;
+        """
+        archivos_anio = db.retrieve_data_with_query(conn, query_archivos_anio)
+    db.close_database(conn)
+    return render_template("anios_disponibles.html", mensaje=mensaje, anios=anios,
+                            lista_anios=lista_anios, todos_archivos=todos_archivos,
+                            archivos_anio=archivos_anio)
 
 # Pagina individual del archivo
 @app.route('/detalles')
 def pdf_details():
     """ Route to display PDF details """
-    # archivo_detalles y autor
-    # consultar con el archivo_id
+    db_path = 'actas.db'
+    conn = db.open_database(db_path)
+    # archivo_detalles y autor por el archivo_id
+    query = """
+        SELECT
+            detalles.titulo,
+            autor.nombre,
+            detalles.fecha_publicacion
+        FROM ARCHIVO_DETALLES AS detalles
+        INNER JOIN ARCHIVO_AUTOR AS aa ON detalles.archivo_id = aa.archivo_id
+        INNER JOIN AUTOR AS autor ON aa.autor_id = autor.autor_id
+        WHERE detalles.archivo_id = ?;
+    """
+    archivo = db.retrieve_data_with_query_parameters(conn, query, (archivo_id,))
+    
     # si se aprieta el boton Guardar se registra en la tabla GUARDADOS
+    
+    
+    
+    
+    
+    
+    
     # si se aprieta el boton Agregarlo a la cola se registra en la tabla DESCARGAS
-    return render_template("archivo_individual.html")
+    mensaje = db.agregar_cola_descargas(conn, archivo_id)
+    db.close_database(conn)
+    return render_template("archivo_individual.html", mensaje=mensaje, archivo=archivo)
 
 @app.route('/guardados')
 def guardados():
     """ Route to display the bookmarked files """
+    mensaje = ""
+    db_path = 'actas.db'
+    conn = db.open_database(db_path)
     # archivo_detalles y autor
     # contar guardados
     # contar numero de bookmarks por carpeta
+    db.close_database(conn)
     return render_template("guardados.html")
 
 @app.route('/descargas')
 def descargas():
     """ Route to display the queued downloads """
+    mensaje = ""
+    db_path = 'actas.db'
+    conn = db.open_database(db_path)
     # archivo_detalles y autor
-    # si se aprieta el boton Remover se borra el registro de la tabla DESCARGAS
-    # si se aprieta el boton Vaciar lista se borran todos los registros de la tabla DESCARGAS
-    # si se aprieta el boton Descargar todo se bajan todos los registros de la tabla DESCARGAS en un zip
+    try:
+        query = """
+            SELECT
+                detalles.titulo,
+                autor.nombre,
+                detalles.fecha_publicacion
+            FROM ARCHIVO_DETALLES AS detalles
+            INNER JOIN ARCHIVO_AUTOR AS aa ON detalles.archivo_id = aa.archivo_id
+            INNER JOIN AUTOR AS autor ON aa.autor_id = autor.autor_id
+            INNER JOIN DESCARGA AS descarga ON detalles.archivo_id = descarga.archivo_id;
+        """
+        archivos_descarga = db.retrieve_data_with_query(conn, query)
+        
+        # si se aprieta el boton Remover se borra el registro de la tabla DESCARGAS
+        db.remover_de_descargas(conn, lista_descargas)
+        
+        # si se aprieta el boton Vaciar lista se borran todos los registros de la tabla DESCARGAS
+        db.vaciar_lista(conn)
+        
+        # si se aprieta el boton Descargar todo se bajan todos los registros de la tabla DESCARGAS en un zip
+    finally:
+        db.close_database(conn)
     return render_template("descargas.html")
 
 if __name__ == "__main__":
