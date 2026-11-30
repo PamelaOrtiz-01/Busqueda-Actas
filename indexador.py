@@ -1,23 +1,58 @@
-
+import argparse
 import os
 import re
 from PyPDF2 import PdfReader
-from pdf_text_extract import extract_text_from_pdf
+from extractor_texto import extract_text_from_pdf
 
 CARPETA_PDF = "pdfs"
 ARCHIVO_INDICE = "indice.json"
 
-def limpiar_texto(lista_paginas):
-    # Normalizar el texto
-    for pagina in lista_paginas:
-        texto = pagina['texto_original']
-        texto = texto.lower()
-        texto = re.sub(r'\s+', ' ', texto)
-        texto = re.sub(r'[^\w\s]', ' ', texto)
-        texto = texto.translate(str.maketrans("áéíóúÁÉÍÓÚüÜ","aeiouAEIOUuU"))
-        pagina['texto_normalizado'] = texto.strip()
+def extract_text_from_pdf(pdf_path):
+    """
+    Extract text from a PDF file.
+
+    Args:
+        pdf_path (str): Path to the PDF file.
+    """
+    # Initialize an empty string to hold the extracted text
+    lista_paginas = []
     
+    # Open the PDF file
+    with open(pdf_path, 'rb') as pdf_file:
+        print(f"=============== ******** Extracting text from: {pdf_path}")
+        try:
+            # Create a PDF reader object
+            pdf_reader = PdfReader(pdf_file)
+             # Iterate through each page in the PDF
+            for page, text in enumerate(pdf_reader.pages, start=1):
+                # Extract text from the current page and append it to the extracted_text
+                content = text.extract_text()
+                if content is None:
+                    content = ""
+                
+                texto_normalizado = limpiar_texto(content)
+                
+                lista_paginas.append(
+                    {
+                        "numero_pagina": page,
+                        "texto_original": content,
+                        "texto_normalizado": texto_normalizado
+                    }
+                )
+                
+        except Exception as e:
+            print(f"Error occurred while reading the PDF: {e}")
+       
     return lista_paginas
+
+def limpiar_texto(texto):
+    # Normalizar el texto
+    texto = texto.lower()
+    texto = re.sub(r'\s+', ' ', texto)
+    texto = re.sub(r'[^\w\s]', ' ', texto)
+    texto = texto.translate(str.maketrans("áéíóúÁÉÍÓÚüÜ","aeiouAEIOUuU"))
+    texto = texto.strip()
+    return texto
 
 def crear_indice():
     indice = []
@@ -46,7 +81,7 @@ def crear_indice():
     print("Archivo creado:", ARCHIVO_INDICE)
     return indice
 
-def buscar_datos(indice):
+def buscar_datos(lista_paginas):
     lista_datos =[]
     
     for documento in indice:

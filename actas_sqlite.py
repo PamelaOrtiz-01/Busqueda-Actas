@@ -166,22 +166,7 @@ def retrieve_data_with_query(conn, query: str) -> list:
     cur.execute(query)
     fields = [description[0] for description in cur.description]
     rows = [dict(zip(fields, row)) for row in cur.fetchall()]
-    return rows
-
-def get_url_id(conn, fecha, url_pegado, url_normalizado):
-    cur = conn.cursor()
-    query = """
-        SELECT url_id 
-        FROM URL
-        WHERE fecha_registro = ?
-        AND url_pegado = ?
-        AND url_normalizado = ?
-    """
-    cur.execute(query, (fecha, url_pegado, url_normalizado))
-    resultado = cur.fetchone()
-    if resultado:
-        return resultado[0]
-    return None    
+    return rows  
 
 def guardar_archivos(conn, url_id, lista_datos:list):
     lista_archivos_id = []
@@ -190,14 +175,33 @@ def guardar_archivos(conn, url_id, lista_datos:list):
         archivo_id = insert_data(conn, "ARCHIVO", dict)
         
         if archivo_id is not None:
-            lista_archivos_id.append(archivo_id)
+            lista_archivos_id.append({
+                "archivo_id": archivo_id,
+                "ruta_local": dict['ruta_local']
+            })
             
     return lista_archivos_id
-    
 
+def guardar_contenido(conn, archivo_id, lista_datos:list):
+    try:
+        cur = conn.cursor()
 
-        
+        for pagina in lista_datos:
+            datos = {
+                "archivo_id": archivo_id,
+                "numero_pagina": pagina['numero_pagina'],
+                "texto_original": pagina['texto_original'],
+                "texto_normalizado": pagina['texto_normalizado']
+            }
 
+            sql = create_insert_statement("PAGINAS", datos)
+            cur.execute(sql, tuple(datos.values()))
+
+        conn.commit()
+
+    except sqlite3.Error as e:
+        conn.rollback()
+        print(f"Error al guardar las páginas: {e}")
         
 
 def obtener_urls(conexion):

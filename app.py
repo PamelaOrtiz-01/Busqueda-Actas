@@ -1,17 +1,17 @@
 import os
 import datetime
+import sqlite3
 from flask import Flask, redirect, render_template, render_template_string, request, session, url_for
 from buscador import cargar_indice, buscar_documentos
 from scraper import buscar_pdfs, descargar_pdfs, normalizar_url
-from indexador import buscar_datos
+# from extractor_texto import extract_text_from_pdf
+from indexador import extract_text_from_pdf, buscar_datos
 import actas_sqlite as db
 
 app = Flask(__name__)
 
 @app.route("/", methods=["GET", "POST"])
 def inicio():
-    db_path = 'actas.db'
-    conn = db.open_database(db_path)
     mensaje = ""
     if request.method == "POST":
         opcion = request.form.get("opcion")
@@ -32,28 +32,41 @@ def inicio():
                     pdfs_descargados = descargar_pdfs(enlaces)
                     num_descargas = len(pdfs_descargados)
                     num_existentes = num_resultados - num_descargas
-                    return num_descargas
+                    
+                    if num_descargas>=1:
+                        url_normalizado = normalizar_url(consulta)
+                        db_path = 'actas.db'
+                        conn = db.open_database(db_path)
+                        try:
+                            # Insertar los registros en las tablas URL y ARCHIVO
+                            fecha = datetime.datetime.now().isoformat(timespec="seconds")
+                            datos_url = {"fecha_registro": fecha,
+                                    "url_pegado": consulta,
+                                    "url_normalizado": url_normalizado}
+                                                
+                            url_id = db.insert_data(conn, "URL", datos_url)
+                            lista_archivo_id = db.guardar_archivos(conn, url_id, pdfs_descargados)
+                            
+                            for archivo in lista_archivo_id:
+                                # Extraer el texto de las paginas de cada archivo e insertar en PAGINAS
+                                paginas_texto = extract_text_from_pdf(archivo['ruta_local'])
+                                db.guardar_contenido(conn, archivo['archivo_id'], paginas_texto)
+                                
+                                # Hacer los inserts en las tablas AUTOR, ARCHIVO_AUTOR y ARCHIVO_DETALLES
+                                otros_datos = buscar_datos(paginas_texto)
+                                
+                                
+                                
+                                
+                        except sqlite3.Error:
+                            mensaje = "Error al insertar la información en la base de datos."
+                            
+                            
                 else:
                     mensaje = "No se encontraron archivos PDF en la URL proporcionada."
                     
-                if num_descargas>=1:
-                    url_normalizado = normalizar_url(consulta)
-                    
-                    # Insertar los registros en las tablas URL y ARCHIVO
-                    fecha = datetime.datetime.now().isoformat(timespec="seconds")
-                    datos_url = {"fecha_registro": fecha,
-                             "url_pegado": consulta,
-                             "url_normalizado": url_normalizado}
-                                        
-                    url_id = db.insert_data(conn, "URL", datos_url)
-                    db.guardar_archivos(conn, url_id, pdfs_descargados)
-                    
-                    # Extraer el texto de las paginas de cada archivo
-                    
-                    # Usar el extractor para los textos para sacar los datos adicionales
-                    
-                    lista_datos = buscar_datos
-                
+
+                                    
                 return redirect(url_for("resultados", consulta=consulta, url_normalizado=url_normalizado, 
                                          pdfs_descargados=pdfs_descargados, num_descargas=num_descargas))
             except Exception as e:
