@@ -227,67 +227,47 @@ def archivos_disponibles():
         archivos_ses_anios = db.retrieve_data_with_query(conn, query_sesiones_anios)      
     
     db.close_database(conn)
-    return render_template('archivos_disponibles.html', mensaje=mensaje, num_archivos=num_archivos, 
-                           todos_archivos=todos_archivos)
+    return render_template('archivos_disponibles.html', mensaje=mensaje, num_archivos=num_archivos, num_archivos_hist_anios=num_archivos_hist_anios,
+                           todos_archivos=todos_archivos, archivos_historial=archivos_historial, archivos_hist_anios=archivos_hist_anios,
+                           archivos_sesiones=archivos_sesiones, archivos_ses_anios=archivos_ses_anios)
 
 # Pagina individual del archivo
 @app.route('/detalles')
 def pdf_details():
     """ Route to display PDF details """
-    conn = db.open_database()
-    # archivo_detalles y autor por el archivo_id
-    query = """
-        SELECT
-            detalles.titulo,
-            autor.nombre,
-            detalles.fecha_publicacion
-        FROM ARCHIVO_DETALLES AS detalles
-        INNER JOIN ARCHIVO_AUTOR AS aa ON detalles.archivo_id = aa.archivo_id
-        INNER JOIN AUTOR AS autor ON aa.autor_id = autor.autor_id
-        WHERE detalles.archivo_id = ?;
-    """
-    archivo = db.retrieve_data_with_query_parameters(conn, query, (archivo_id,))
-        
-    
-    
-    
-    
-    
-    
-    # si se aprieta el boton Agregarlo a la cola se registra en la tabla DESCARGAS
-    mensaje = db.agregar_cola_descargas(conn, archivo_id)
-    db.close_database(conn)
-    return render_template("archivo_individual.html", mensaje=mensaje, archivo=archivo)
-
-@app.route('/descargas')
-def descargas():
-    """ Route to display the queued downloads """
+    archivo_id = request.args.get("pdf_id", type=int)
+    archivo = None
     mensaje = ""
+
     conn = db.open_database()
-    # archivo_detalles y autor
     try:
-        query = """
-            SELECT
-                detalles.titulo,
-                autor.nombre,
-                detalles.fecha_publicacion
-            FROM ARCHIVO_DETALLES AS detalles
-            INNER JOIN ARCHIVO_AUTOR AS aa ON detalles.archivo_id = aa.archivo_id
-            INNER JOIN AUTOR AS autor ON aa.autor_id = autor.autor_id
-            INNER JOIN DESCARGA AS descarga ON detalles.archivo_id = descarga.archivo_id;
-        """
-        archivos_descarga = db.retrieve_data_with_query(conn, query)
-        
-        # si se aprieta el boton Remover se borra el registro de la tabla DESCARGAS
-        db.remover_de_descargas(conn, lista_descargas)
-        
-        # si se aprieta el boton Vaciar lista se borran todos los registros de la tabla DESCARGAS
-        db.vaciar_lista(conn)
-        
-        # si se aprieta el boton Descargar todo se bajan todos los registros de la tabla DESCARGAS en un zip
+        if archivo_id is not None:
+            query = """
+                SELECT
+                    archivo.archivo_id,
+                    archivo.url_id,
+                    archivo.anio,
+                    archivo.categoria,
+                    archivo.texto_enlace,
+                    archivo.url_encontrado,
+                    archivo.ruta_local,
+                    detalles.fecha_publicacion
+                FROM ARCHIVO AS archivo
+                LEFT JOIN ARCHIVO_DETALLES AS detalles ON archivo.archivo_id = detalles.archivo_id
+                WHERE archivo.archivo_id = ?;
+            """
+            filas = db.retrieve_data_with_query_parameters(conn, query, (archivo_id,))
+            if filas:
+                archivo = filas[0]
+
+            if request.args.get("agregar_cola") == "1":
+                mensaje = db.agregar_cola_descargas(conn, archivo_id)
+        else:
+            mensaje = "No se encontró en archivo."
     finally:
         db.close_database(conn)
-    return render_template("descargas.html")
+
+    return render_template("archivo_individual.html", mensaje=mensaje, archivo=archivo)
 
 if __name__ == "__main__":
     app.run(debug=True)

@@ -9,12 +9,12 @@
                         
                         <!-- NOMBRE DE LA PAGINA Y DESCRIPCION -->
                         <div style="width: 539.51px; flex-direction: column; justify-content: flex-start; align-items: flex-start; display: inline-flex">
-                            <div style="color: #E4810B; font-size: 10px; font-family: Montserrat; font-weight: 700; text-transform: uppercase; line-height: 15px; letter-spacing: 1.70px; word-wrap: break-word">Tu biblioteca</div>
+                            <div style="color: #E4810B; font-size: 10px; font-family: Montserrat; font-weight: 700; text-transform: uppercase; line-height: 15px; letter-spacing: 1.70px; word-wrap: break-word">Repositorio Digital</div>
                             <div style="width: 539.51px; height: 70px; padding-top: 7px; flex-direction: column; justify-content: flex-start; align-items: flex-start; display: flex">
                                 <div style="color: #1D293D; font-size: 42px; font-family: Libertinus Sans; font-weight: 700; line-height: 63px; word-wrap: break-word">Archivos Disponibles</div>
                             </div>
                             <div style="width: 539.51px; height: 29px; max-width: 660px; padding-top: 8px; flex-direction: column; justify-content: flex-start; align-items: flex-start; display: flex">
-                                <div style="color: #667684; font-size: 12px; font-family: Montserrat; font-weight: 400; line-height: 20.40px; word-wrap: break-word">Organiza los documentos por materias, proyectos y temas usando carpetas y subcarpetas.</div>
+                                <div style="color: #667684; font-size: 12px; font-family: Montserrat; font-weight: 400; line-height: 20.40px; word-wrap: break-word">Consulta los documentos por historial y sesiones.</div>
                             </div>
                         </div>
                     </div>
@@ -28,54 +28,88 @@
                                     <div style="flex-direction: column; justify-content: flex-start; align-items: flex-start; display: inline-flex">
                                         <div style="color: #213F5B; font-size: 11px; font-family: Montserrat; font-weight: 700; text-transform: uppercase; line-height: 16.50px; word-wrap: break-word">Archivos</div>
                                     </div>
-                                    <div style="height: 24px; min-width: 24px; background: #EAF2F8; border-radius: 12px; display: flex; flex-direction: row; justify-content: flex-end; align-items: center">
-                                        <div style="color: #004990; font-size: 9px; font-family: Montserrat; font-weight: 400; text-transform: uppercase; line-height: 13.50px; word-wrap: break-word">3</div>
-                                    </div>
                                 </div>
 
                                 <!-- BOTONES DE LAS CATEGORIAS -->
-                                <div class="bookmark-folders">
-                                    <button type="button" class="bookmark-folder-button active" aria-pressed="true">
-                                        <div class="bookmark-folder-icon">▣</div>
-                                        <div class="bookmark-folder-name">Todos los archivos</div>
-                                        <div class="bookmark-folder-count">3</div>
+                                <div class="bookmark-folders" style="width: 100%; display: flex; flex-direction: column; box-sizing: border-box;">
+                                    <button type="button"
+                                            class="bookmark-folder-button {% if not categoria_seleccionada and not anio_seleccionado %}active{% endif %}"
+                                            aria-pressed="{{ 'true' if not categoria_seleccionada and not anio_seleccionado else 'false' }}"
+                                            style="width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: transparent; border: 0; text-align: left; cursor: pointer; box-sizing: border-box;"
+                                            onclick="window.location.href='{{ url_for('archivos_disponibles') }}'">
+                                        <div class="bookmark-folder-icon" style="flex-shrink: 0;">▣</div>
+                                        <div class="bookmark-folder-name" style="flex: 1; min-width: 0; overflow-wrap: anywhere;">Todos los archivos</div>
+                                        <div class="bookmark-folder-count" style="flex-shrink: 0;">{{ num_archivos }}</div>
                                     </button>
-                                    <button type="button" class="bookmark-folder-button active" aria-pressed="true">
-                                        <div class="bookmark-folder-icon">▣</div>
-                                        <div class="bookmark-folder-name">HISTORIAL DE ACUERDOS DE SESIONES DEL H. 
-                                                                          CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023</div>
-                                        <div class="bookmark-folder-count">3</div>
+
+                                    <button type="button"
+                                            class="bookmark-folder-button {% if categoria_seleccionada == 'HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023' %}active{% endif %}"
+                                            aria-pressed="{{ 'true' if categoria_seleccionada == 'HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023' else 'false' }}"
+                                            style="width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: transparent; border: 0; text-align: left; cursor: pointer; box-sizing: border-box;"
+                                            onclick="window.location.href='{{ url_for('archivos_disponibles', categoria='HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023') }}'">
+                                        <div class="bookmark-folder-icon" style="flex-shrink: 0;">▣</div>
+                                        <div class="bookmark-folder-name" style="flex: 1; min-width: 0; overflow-wrap: anywhere;">HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023</div>
+                                        <div class="bookmark-folder-count" style="flex-shrink: 0;">{{ archivos_historial[0]['num_archivos'] if archivos_historial else 0 }}</div>
                                     </button>
-                                    <div class="bookmark-folder-group">
-                                        <button type="button" class="bookmark-folder-button" aria-pressed="false">
-                                            <div class="bookmark-folder-icon">▣</div>
-                                            <div class="bookmark-folder-name">LINEAMIENTOS PARA LA ELABORACIÓN DE PLANES 
-                                                                              DE TRABAJO E INFORMES SEMESTRALES</div>
-                                            <div class="bookmark-folder-count">1</div>
+
+                                    <div class="bookmark-folder-group" style="width: 100%; display: flex; flex-direction: column; box-sizing: border-box;">
+                                        <button type="button"
+                                                class="bookmark-folder-button {% if categoria_seleccionada == 'LINEAMIENTOS PARA LA ELABORACIÓN DE PLANES DE TRABAJO E INFORMES SEMESTRALES' %}active{% endif %}"
+                                                aria-pressed="{{ 'true' if categoria_seleccionada == 'LINEAMIENTOS PARA LA ELABORACIÓN DE PLANES DE TRABAJO E INFORMES SEMESTRALES' else 'false' }}"
+                                                style="width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: transparent; border: 0; text-align: left; cursor: pointer; box-sizing: border-box;"
+                                                onclick="window.location.href='{{ url_for('archivos_disponibles', categoria='LINEAMIENTOS PARA LA ELABORACIÓN DE PLANES DE TRABAJO E INFORMES SEMESTRALES') }}'">
+                                            <div class="bookmark-folder-icon" style="flex-shrink: 0;">▣</div>
+                                            <div class="bookmark-folder-name" style="flex: 1; min-width: 0; overflow-wrap: anywhere;">LINEAMIENTOS PARA LA ELABORACIÓN DE PLANES DE TRABAJO E INFORMES SEMESTRALES</div>
+                                            <div class="bookmark-folder-count" style="flex-shrink: 0;">1</div>
                                         </button>
-                                        <button type="button" class="bookmark-folder-button" aria-pressed="false">
-                                            <div class="bookmark-folder-icon">▣</div>
-                                            <div class="bookmark-folder-name">PORCENTAJE PARA ASIGNAR CALIFICACIÓN EN EXAMEN
-                                                                              POR OPOSICIÓN PARA PLAZA DE TÉCNICO ACADÉMICO</div>
-                                            <div class="bookmark-folder-count">1</div>
+
+                                        <button type="button"
+                                                class="bookmark-folder-button {% if categoria_seleccionada == 'PORCENTAJE PARA ASIGNAR CALIFICACIÓN EN EXAMEN POR OPOSICIÓN PARA PLAZA DE TÉCNICO ACADÉMICO' %}active{% endif %}"
+                                                aria-pressed="{{ 'true' if categoria_seleccionada == 'PORCENTAJE PARA ASIGNAR CALIFICACIÓN EN EXAMEN POR OPOSICIÓN PARA PLAZA DE TÉCNICO ACADÉMICO' else 'false' }}"
+                                                style="width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: transparent; border: 0; text-align: left; cursor: pointer; box-sizing: border-box;"
+                                                onclick="window.location.href='{{ url_for('archivos_disponibles', categoria='PORCENTAJE PARA ASIGNAR CALIFICACIÓN EN EXAMEN POR OPOSICIÓN PARA PLAZA DE TÉCNICO ACADÉMICO') }}'">
+                                            <div class="bookmark-folder-icon" style="flex-shrink: 0;">▣</div>
+                                            <div class="bookmark-folder-name" style="flex: 1; min-width: 0; overflow-wrap: anywhere;">PORCENTAJE PARA ASIGNAR CALIFICACIÓN EN EXAMEN POR OPOSICIÓN PARA PLAZA DE TÉCNICO ACADÉMICO</div>
+                                            <div class="bookmark-folder-count" style="flex-shrink: 0;">1</div>
                                         </button>
-                                        <button type="button" class="bookmark-folder-button bookmark-folder-child" aria-pressed="false">
-                                            <div class="bookmark-folder-icon">⌑</div>
-                                            <div class="bookmark-folder-name">Años</div>
-                                            <div class="bookmark-folder-count">1</div>
-                                        </button>
+
+                                        {% for item in archivos_hist_anios %}
+                                            {% set anio_str = item['anio']|string %}
+                                            <button type="button"
+                                                    class="bookmark-folder-button bookmark-folder-child {% if anio_seleccionado == anio_str %}active{% endif %}"
+                                                    aria-pressed="{{ 'true' if anio_seleccionado == anio_str else 'false' }}"
+                                                    style="width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 14px 10px 26px; background: transparent; border: 0; text-align: left; cursor: pointer; box-sizing: border-box;"
+                                                    onclick="window.location.href='{{ url_for('archivos_disponibles', categoria='HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023', anio=item['anio']) }}'">
+                                                <div class="bookmark-folder-icon" style="flex-shrink: 0;">⌑</div>
+                                                <div class="bookmark-folder-name" style="flex: 1; min-width: 0; overflow-wrap: anywhere;">{{ item['anio'] }}</div>
+                                                <div class="bookmark-folder-count" style="flex-shrink: 0;">{{ conteo_por_anio.get(anio_str, 1) }}</div>
+                                            </button>
+                                        {% endfor %}
                                     </div>
-                                    <button type="button" class="bookmark-folder-button active" aria-pressed="true">
-                                        <div class="bookmark-folder-icon">▣</div>
-                                        <div class="bookmark-folder-name">ACUERDOS DE SESIONES DE LA FACULTAD</div>
-                                        <div class="bookmark-folder-count">3</div>
+
+                                    <button type="button"
+                                            class="bookmark-folder-button {% if categoria_seleccionada == 'ACUERDOS DE SESIONES DE LA FACULTAD' %}active{% endif %}"
+                                            aria-pressed="{{ 'true' if categoria_seleccionada == 'ACUERDOS DE SESIONES DE LA FACULTAD' else 'false' }}"
+                                            style="width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: transparent; border: 0; text-align: left; cursor: pointer; box-sizing: border-box;"
+                                            onclick="window.location.href='{{ url_for('archivos_disponibles', categoria='ACUERDOS DE SESIONES DE LA FACULTAD') }}'">
+                                        <div class="bookmark-folder-icon" style="flex-shrink: 0;">▣</div>
+                                        <div class="bookmark-folder-name" style="flex: 1; min-width: 0; overflow-wrap: anywhere;">ACUERDOS DE SESIONES DE LA FACULTAD</div>
+                                        <div class="bookmark-folder-count" style="flex-shrink: 0;">{{ archivos_sesiones[0]['num_archivos'] if archivos_sesiones else 0 }}</div>
                                     </button>
-                                    <div class="bookmark-folder-group">
-                                        <button type="button" class="bookmark-folder-button bookmark-folder-child" aria-pressed="false">
-                                            <div class="bookmark-folder-icon">⌑</div>
-                                            <div class="bookmark-folder-name">Años</div>
-                                            <div class="bookmark-folder-count">1</div>
-                                        </button>
+
+                                    <div class="bookmark-folder-group" style="width: 100%; display: flex; flex-direction: column; box-sizing: border-box;">
+                                        {% for item in archivos_ses_anios %}
+                                            {% set anio_str = item['anio']|string %}
+                                            <button type="button"
+                                                    class="bookmark-folder-button bookmark-folder-child {% if anio_seleccionado == anio_str %}active{% endif %}"
+                                                    aria-pressed="{{ 'true' if anio_seleccionado == anio_str else 'false' }}"
+                                                    style="width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 14px 10px 26px; background: transparent; border: 0; text-align: left; cursor: pointer; box-sizing: border-box;"
+                                                    onclick="window.location.href='{{ url_for('archivos_disponibles', categoria='ACUERDOS DE SESIONES DE LA FACULTAD', anio=item['anio']) }}'">
+                                                <div class="bookmark-folder-icon" style="flex-shrink: 0;">⌑</div>
+                                                <div class="bookmark-folder-name" style="flex: 1; min-width: 0; overflow-wrap: anywhere;">{{ item['anio'] }}</div>
+                                                <div class="bookmark-folder-count" style="flex-shrink: 0;">{{ conteo_por_anio.get(anio_str, 1) }}</div>
+                                            </button>
+                                        {% endfor %}
                                     </div>
                                 </div>
                             </div>

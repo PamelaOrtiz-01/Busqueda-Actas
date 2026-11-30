@@ -3,7 +3,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE URL (
     url_id INTEGER PRIMARY KEY AUTOINCREMENT,
     fecha_registro TEXT NOT NULL,
-    url_pegado TEXT NOT NULL UNIQUE,
+    url_pegado TEXT NOT NULL UNIQUE
 );
 
 CREATE TABLE CARPETA (
@@ -36,21 +36,5 @@ CREATE TABLE PAGINAS (
     numero_pagina INTEGER NOT NULL,
     texto_original TEXT NOT NULL,
     texto_normalizado TEXT NOT NULL,
-    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
-);
-
-CREATE TABLE BOOKMARK (
-    bookmark_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    archivo_id INTEGER NOT NULL,
-    carpeta_id INTEGER NOT NULL,
-    fecha_guardado TEXT NOT NULL,
-    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id),
-    FOREIGN KEY (carpeta_id) REFERENCES CARPETA(carpeta_id),
-    UNIQUE (archivo_id, carpeta_id)
-);
-
-CREATE TABLE DESCARGA (
-    descarga_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    archivo_id INTEGER NOT NULL UNIQUE,
     FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
 );
