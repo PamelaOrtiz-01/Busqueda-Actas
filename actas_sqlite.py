@@ -101,11 +101,10 @@ def guardar_contenido(conn, archivo_id, lista_datos:list):
             cur.execute(sql, tuple(datos.values()))
 
         conn.commit()
-
     except sqlite3.Error as e:
         conn.rollback()
-        print(f"Error al guardar las páginas: {e}")
-
+        print(f"Error al guardar las páginas: {e}")    
+    
 def obtener_paginas_dict(conn, table_name: str) -> list:
     """Retrieve all rows from the specified table as dictionaries."""
     cur = conn.cursor()

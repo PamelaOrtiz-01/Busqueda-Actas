@@ -31,20 +31,19 @@ def inicio():
                     pdfs_descargados = descargar_pdfs(enlaces)
                     num_descargas = len(pdfs_descargados)
                     num_existentes = num_resultados - num_descargas
-                    
+                    solo_id = []
                     if num_descargas>=1:
-                        url_normalizado = normalizar_url(consulta)
                         conn = db.open_database()
                         try:
                             # Insertar los registros en las tablas URL y ARCHIVO
                             fecha = datetime.datetime.now().isoformat(timespec="seconds")
-                            datos_url = {"fecha_registro": fecha,
-                                    "url_pegado": consulta,
-                                    "url_normalizado": url_normalizado}
-                                                
-                            url_id = db.insert_data(conn, "URL", datos_url)
+                            conn.execute("""INSERT OR IGNORE INTO URL (fecha_registro, url_pegado) VALUES (?, ?);""", (fecha, consulta))
+                            conn.commit()
+                            resultado_url = db.retrieve_data_with_query_parameters(conn,
+                                                                                   "SELECT url_id FROM URL WHERE url_pegado = ?;", 
+                                                                                   (consulta,)) 
+                            url_id = resultado_url[0]["url_id"]               
                             lista_archivo_id = db.guardar_archivos(conn, url_id, pdfs_descargados)
-                            solo_id = []
                             for archivo in lista_archivo_id:
                                 solo_id.append(archivo['archivo_id'])
                                 # Extraer el texto de las paginas de cada archivo e insertar en PAGINAS
@@ -102,14 +101,21 @@ def resultados():
     if consulta:        
         conn = db.open_database()
         try:
-            # obtener resultados de busqueda
-            lista_paginas = db.obtener_paginas_dict(conn, "PAGINAS")
-            resultados = buscar_documentos(consulta, lista_paginas)
-            
-            # 
+            # obtener los datos de la busqueda
+            query_archivos = """
+                SELECT
+                    pagina.archivo_id,
+                    archivo.texto_enlace,
+                    archivo.url_encontrado,
+                    pagina.numero_pagina,
+                    pagina.texto_normalizado
+                FROM PAGINAS pagina
+                INNER JOIN ARCHIVO archivo ON pagina.archivo_id = archivo.archivo_id;
+            """    
+            lista_paginas = db.retrieve_data_with_query(conn, query_archivos)
+            resultados = buscar_documentos(consulta, lista_paginas)            
         finally:
             db.close_database(conn)
-            
     return render_template("resultados.html", consulta=consulta, resultados=resultados)
 
 @app.route('/archivos_disponibles')
@@ -201,9 +207,7 @@ def pdf_details():
         WHERE detalles.archivo_id = ?;
     """
     archivo = db.retrieve_data_with_query_parameters(conn, query, (archivo_id,))
-    
-    # si se aprieta el boton Guardar se registra en la tabla GUARDADOS
-    
+        
     
     
     
@@ -214,16 +218,6 @@ def pdf_details():
     mensaje = db.agregar_cola_descargas(conn, archivo_id)
     db.close_database(conn)
     return render_template("archivo_individual.html", mensaje=mensaje, archivo=archivo)
-
-@app.route('/guardados')
-def guardados():
-    """ Route to display the bookmarked files """
-    conn = db.open_database()
-    # archivo_detalles y autor
-    # contar guardados
-    # contar numero de bookmarks por carpeta
-    db.close_database(conn)
-    return render_template("guardados.html")
 
 @app.route('/descargas')
 def descargas():

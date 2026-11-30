@@ -1,6 +1,6 @@
 from difflib import SequenceMatcher
 from indexador import limpiar_texto
-from similitud import evaluar_consulta
+from similitud import evaluar_consulta, calcular_similitud
 
 UMBRAL_SIMILITUD = 65.0
 
@@ -48,6 +48,44 @@ def calcular_coincidencia(consulta, contenido):
     puntuacion = evaluar_consulta(consulta, contenido)
     return puntuacion
 
+def obtener_fragmento(consulta, contenido):
+    palabras_consulta = consulta.split()
+    palabras_texto = contenido.split()
+
+    posiciones = []
+
+    for palabra in palabras_consulta:
+
+        mejor_similitud = 0
+        mejor_posicion = -1
+
+        for i, palabra_documento in enumerate(palabras_texto):
+
+            similitud = calcular_similitud(
+                palabra,
+                palabra_documento
+            )
+
+            if similitud > mejor_similitud:
+                mejor_similitud = similitud
+                mejor_posicion = i
+
+        if mejor_posicion != -1:
+            posiciones.append(mejor_posicion)
+
+    if not posiciones:
+        return ""
+
+    primera = min(posiciones)
+    ultima = max(posiciones)
+
+    inicio = max(0, primera - 10)
+    fin = min(len(palabras_texto), ultima + 21)
+
+    fragmento = palabras_texto[inicio:fin]
+
+    return " ".join(fragmento)
+
 def buscar_documentos(consulta, lista_paginas):
     resultados = []
     
@@ -66,6 +104,7 @@ def buscar_documentos(consulta, lista_paginas):
             documento_resultado["puntuacion"] = round(
                 puntuacion, 2
             )
+            documento_resultado["fragmento"] = obtener_fragmento(consulta, contenido)
 
             resultados.append(documento_resultado)
 
