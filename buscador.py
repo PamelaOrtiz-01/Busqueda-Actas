@@ -1,24 +1,10 @@
-import json
-import os
-from similitud import normalizar, evaluar_consulta
+from difflib import SequenceMatcher
+from indexador import limpiar_texto
+from similitud import evaluar_consulta
 
-CARPETA_PROYECTO = os.path.dirname(os.path.abspath(__file__))
-ARCHIVO_INDICE = os.path.join(CARPETA_PROYECTO, "indice.json")
-UMBRAL_SIMILITUD = 75.0
+UMBRAL_SIMILITUD = 65.0
 
-def cargar_indice():
-    conexion = open_database()
-
-    try:
-        return obtener_documentos_para_busqueda(conexion)
-    finally:
-        close_database(conexion)
-
-
-def calcular_coincidencia(consulta, contenido):
-    consulta = normalizar_texto(consulta)
-    contenido = normalizar_texto(contenido)
-
+"""def calcular_coincidencia(consulta, contenido):
     if not consulta or not contenido:
         return 0
 
@@ -50,32 +36,32 @@ def calcular_coincidencia(consulta, contenido):
         if mejor >= 0.80:
             coincidencias += 1
 
-    return (coincidencias / len(palabras)) * 100
+    return (coincidencias / len(palabras)) * 100"""
 
+def calcular_coincidencia(consulta, contenido):
+    if not consulta or not contenido:
+        return 0
 
-def buscar_documentos(consulta, indice=None):
+    if consulta in contenido:
+        return 100
+
+    puntuacion = evaluar_consulta(consulta, contenido)
+    return puntuacion
+
+def buscar_documentos(consulta, lista_paginas):
+    resultados = []
+    
     if not consulta or not consulta.strip():
         return []
 
-    if indice is None:
-        indice = cargar_indice()
+    consulta = limpiar_texto(consulta)
+    for documento in lista_paginas:
+        contenido = documento['texto_normalizado']
 
-    resultados = []
+        # comparar palabras y obtener la similitud
+        puntuacion = calcular_coincidencia(consulta, contenido)
 
-    for documento in indice:
-        contenido = " ".join([
-            str(documento.get("titulo") or ""),
-            str(documento.get("autor") or ""),
-            str(documento.get("fecha") or ""),
-            str(documento.get("contenido") or "")
-        ])
-
-        puntuacion = calcular_coincidencia(
-            consulta,
-            contenido
-        )
-
-        if puntuacion >= 50:
+        if puntuacion >= UMBRAL_SIMILITUD:
             documento_resultado = documento.copy()
             documento_resultado["puntuacion"] = round(
                 puntuacion, 2

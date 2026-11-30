@@ -8,127 +8,21 @@ from datetime import date, datetime
 from urllib.parse import urlsplit, urlunsplit
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "actas_nueva.db")
-
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS URL (
-    url_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    fecha_registro TEXT NOT NULL,
-    url_pegado TEXT NOT NULL,
-    url_normalizada TEXT NOT NULL UNIQUE
-);
-
-CREATE TABLE IF NOT EXISTS AUTOR (
-    autor_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nombre TEXT NOT NULL UNIQUE
-);
-
-CREATE TABLE IF NOT EXISTS FECHA (
-    fecha_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    fecha_publicacion TEXT NOT NULL UNIQUE
-);
-
-CREATE TABLE IF NOT EXISTS ARCHIVO (
-    archivo_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    url_id INTEGER NOT NULL,
-    fecha_id INTEGER NOT NULL,
-    texto_enlace TEXT,
-    url_encontrado TEXT NOT NULL,
-    ruta_local TEXT,
-    nombre_original TEXT,
-    nombre_almacenado TEXT,
-    hash_sha256 TEXT UNIQUE,
-    titulo TEXT,
-    FOREIGN KEY (url_id) REFERENCES URL(url_id),
-    FOREIGN KEY (fecha_id) REFERENCES FECHA(fecha_id)
-);
-
-CREATE TABLE IF NOT EXISTS ARCHIVO_AUTOR (
-    archivo_id INTEGER NOT NULL,
-    autor_id INTEGER NOT NULL,
-    PRIMARY KEY (archivo_id, autor_id),
-    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
-        ON DELETE CASCADE,
-    FOREIGN KEY (autor_id) REFERENCES AUTOR(autor_id)
-        ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS ARCHIVO_DETALLES (
-    detalle_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    archivo_id INTEGER NOT NULL UNIQUE,
-    titulo TEXT,
-    fecha_publicacion TEXT,
-    descripcion TEXT,
-    palabras_clave TEXT,
-    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
-        ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS PAGINAS (
-    pagina_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    archivo_id INTEGER NOT NULL,
-    numero_pagina INTEGER NOT NULL,
-    texto_original TEXT,
-    texto_normalizado TEXT,
-    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
-        ON DELETE CASCADE,
-    UNIQUE (archivo_id, numero_pagina)
-);
-
-CREATE TABLE IF NOT EXISTS BOOKMARK (
-    bookmark_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    archivo_id INTEGER NOT NULL,
-    fecha_creacion TEXT,
-    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
-        ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS CARPETA (
-    carpeta_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nombre TEXT NOT NULL UNIQUE,
-    fecha_creacion TEXT
-);
-
-CREATE TABLE IF NOT EXISTS DESCARGA (
-    descarga_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    archivo_id INTEGER NOT NULL,
-    fecha_descarga TEXT,
-    ruta_descarga TEXT,
-    FOREIGN KEY (archivo_id) REFERENCES ARCHIVO(archivo_id)
-        ON DELETE CASCADE
-);
-
-CREATE INDEX IF NOT EXISTS idx_archivo_url
-ON ARCHIVO(url_id);
-
-CREATE INDEX IF NOT EXISTS idx_archivo_fecha
-ON ARCHIVO(fecha_id);
-
-CREATE INDEX IF NOT EXISTS idx_paginas_archivo
-ON PAGINAS(archivo_id);
-
-CREATE INDEX IF NOT EXISTS idx_paginas_normalizado
-ON PAGINAS(texto_normalizado);
-"""
+DB_PATH = os.path.join(BASE_DIR, "actas.db")
 
 def open_database():
-    """Abre la conexión y crea las tablas si no existen."""
+    """Abre la conexión a la base de datos existente."""
 
     conexion = sqlite3.connect(DB_PATH)
     conexion.row_factory = sqlite3.Row
     conexion.execute("PRAGMA foreign_keys = ON")
     conexion.execute("PRAGMA busy_timeout = 5000")
 
-    conexion.executescript(SCHEMA_SQL)
-    conexion.commit()
-
     return conexion
 
-def close_database(conexion):
-    """Cierra la conexión a la base de datos."""
-
-    if conexion:
-        conexion.close()
+def close_database(conn):
+    """ Close the database connection """
+    conn.close()
 
 def create_insert_statement(table_name: str, data: dict) -> str:
     """ Create an SQL INSERT statement for the given table and data """
@@ -211,22 +105,13 @@ def guardar_contenido(conn, archivo_id, lista_datos:list):
     except sqlite3.Error as e:
         conn.rollback()
         print(f"Error al guardar las páginas: {e}")
-        
-def guardar_autor(conn, nombre):
-    nombre_revision = nombre.strip()
-    if nombre_revision == "":
-        nombre_revision = "Sin especificar"
-        
-    query = """
-        SELECT autor_id FROM AUTOR WHERE nombre = ?;
-    """
-    resultado = retrieve_data_with_query_parameters(conn, query, (nombre_revision,))
 
-    if resultado:
-        return resultado[0]['autor_id']
-
-    datos_autor = {"nombre": nombre_revision}
-    return insert_data(conn, "AUTOR", datos_autor)
+def obtener_paginas_dict(conn, table_name: str) -> list:
+    """Retrieve all rows from the specified table as dictionaries."""
+    cur = conn.cursor()
+    cur.execute(f"SELECT * FROM {table_name}")
+    columns = [column[0] for column in cur.description]
+    return [dict(zip(columns, row)) for row in cur.fetchall()]
 
 def agregar_cola_descargas(conn, archivo):
     query = """

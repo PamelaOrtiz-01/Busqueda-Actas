@@ -1,11 +1,8 @@
 
 import unicodedata
 
-
-def normalizar(texto):
-    
-    texto = texto.lower().strip()
-
+"""def normalizar(texto):
+    texto = texto.lower()
     texto = unicodedata.normalize("NFD", texto)
 
     texto = "".join(
@@ -13,14 +10,9 @@ def normalizar(texto):
         if unicodedata.category(letra) != "Mn"
     )
 
-    return texto
-
+    return texto"""
 
 def distancia_levenshtein(palabra1, palabra2):
-    
-    palabra1 = normalizar(palabra1)
-    palabra2 = normalizar(palabra2)
-
     filas = len(palabra1) + 1
     columnas = len(palabra2) + 1
 
@@ -50,10 +42,6 @@ def distancia_levenshtein(palabra1, palabra2):
 
 
 def calcular_similitud(palabra1, palabra2):
-    
-    palabra1 = normalizar(palabra1)
-    palabra2 = normalizar(palabra2)
-
     mayor = max(len(palabra1), len(palabra2))
 
     if mayor == 0:
@@ -67,10 +55,9 @@ def calcular_similitud(palabra1, palabra2):
 
 
 def evaluar_consulta(consulta, texto):
-
-    palabras_consulta = normalizar(consulta).split()
-    palabras_texto = normalizar(texto).split()
-
+    palabras_consulta = consulta.split()
+    palabras_texto = texto.split()
+    
     if not palabras_consulta:
         return 0.0
 

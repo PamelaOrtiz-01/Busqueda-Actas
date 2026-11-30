@@ -53,49 +53,33 @@ def limpiar_texto(texto):
     texto = texto.strip()
     return texto
 
-def crear_indice():
-    indice = []
+def buscar_fecha(paginas):
+    fecha = ""
+    dias_semana = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]
+    rango = paginas['texto_normalizado'].split()[:150]
+    texto = " ".join(rango)
 
-    if not os.path.exists(CARPETA_PDF):
-        print("No se encontró la carpeta pdfs.")
-        return
+    if "fecha de reunion" in texto:
+        fecha = texto.split("fecha de reunion", 1)[1].strip()
 
-    archivos = os.listdir(CARPETA_PDF)
+    elif "celebrada el dia" in texto:
+        resultado = texto.split("celebrada el dia", 1)[1].strip()
+        siguiente_palabra = resultado.split()[0]
 
-    for archivo in archivos:
-        if archivo.lower().endswith(".pdf"):
-            ruta = os.path.join(CARPETA_PDF, archivo)            
-            lista_paginas = extract_text_from_pdf (ruta)
-            paginas_limpias = limpiar_texto(lista_paginas)
-            indice.append(
-                {
-                "ruta": ruta, 
-                "paginas": paginas_limpias
-                }
-            )
-            print("Indexando:", archivo)
+        if siguiente_palabra in dias_semana:
+            fecha = resultado.split(" ", 1)[1].strip()
+        else:
+            fecha = resultado
             
-    print("\nIndexación terminada.")
-    print("Documentos indexados:", len(indice))
-    print("Archivo creado:", ARCHIVO_INDICE)
-    return indice
+    fecha_texto = ""
+    for palabra in fecha.split():
+        fecha_texto += palabra + " "
 
-def buscar_datos(lista_paginas):
-    lista_datos =[]
+        if palabra.isdigit() and len(palabra) == 4:
+            break
+
+    fecha = fecha_texto.strip()
+    return fecha
     
-    for documento in lista_paginas:
-
-        primeras_paginas = paginas[:3]
-
-        texto = ""
-
-        for pagina in primeras_paginas:
-            texto += pagina["texto_original"] + "\n"
-        
-    return 
-#TIENE QUE DEVOLVER UNA LISTA CON LA RUTA DEL ARCHIVO (QUE LA VAS A SACAR DE INDICE), AUTOR, FECHA Y TITULO DEL PDF
-
-
 if __name__ == "__main__":
-    print("Documentos encontrados:", len(buscar_datos()))
-    indexar_pdfs()
+    pass

@@ -2,9 +2,9 @@ import os
 import datetime
 import sqlite3
 from flask import Flask, redirect, render_template, render_template_string, request, session, url_for
-from buscador import cargar_indice, buscar_documentos
+from buscador import buscar_documentos
 from scraper import buscar_pdfs, descargar_pdfs, normalizar_url
-from indexador import extract_text_from_pdf, buscar_datos
+from indexador import extract_text_from_pdf, buscar_fecha
 import actas_sqlite as db
 
 app = Flask(__name__)
@@ -34,8 +34,7 @@ def inicio():
                     
                     if num_descargas>=1:
                         url_normalizado = normalizar_url(consulta)
-                        db_path = 'actas.db'
-                        conn = db.open_database(db_path)
+                        conn = db.open_database()
                         try:
                             # Insertar los registros en las tablas URL y ARCHIVO
                             fecha = datetime.datetime.now().isoformat(timespec="seconds")
@@ -52,37 +51,27 @@ def inicio():
                                 paginas_texto = extract_text_from_pdf(archivo['ruta_local'])
                                 db.guardar_contenido(conn, archivo['archivo_id'], paginas_texto)
                                 
-                                # Hacer los inserts en las tablas AUTOR, ARCHIVO_AUTOR y ARCHIVO_DETALLES
-                                otros_datos = buscar_datos(paginas_texto)
-                                
+                                # Hacer los inserts en la tabla ARCHIVO_DETALLES
+                                fecha_publicacion = buscar_fecha(paginas_texto)
                                 detalles_archivo = {
                                     "archivo_id": archivo['archivo_id'],
-                                    "fecha_publicacion": otros_datos['fecha'],
-                                    "titulo": paginas_texto['titulo']
+                                    "fecha_publicacion": fecha_publicacion
                                 }
                                 db.insert_data(conn, "ARCHIVO_DETALLES", detalles_archivo)
-                                
-                                autor_id = db.guardar_autor(conn, otros_datos['autor'])
-                                archivo_autor = {
-                                    "archivo_id": archivo['archivo_id'], 
-                                    "autor_id": autor_id     
-                                }
-                                db.insert_data(conn, "ARCHIVO_AUTOR", archivo_autor)
                             
                         except sqlite3.Error:
                             mensaje = "Error al insertar la información en la base de datos."
                         finally:
                             db.close_database(conn)
                             
-                    mensaje = "No se encontraron archivos PDF en la URL proporcionada."    
+                    mensaje = f"{num_resultados} enlaces encontrados. {num_existentes} archivos preexistentes."   
+                    return redirect(url_for("resultados", solo_id=solo_id, num_descargas=num_descargas))
 
                 else:
-                    mensaje = f"{num_resultados} enlaces encontrados. {num_existentes} archivos preexistentes."
+                    mensaje = "No se encontraron archivos PDF en la URL proporcionada."   
                           
-                return redirect(url_for("resultados", solo_id=solo_id, num_descargas=num_descargas))
             except Exception as e:
                 mensaje = f"Error durante la búsqueda: {e}"
-
     return render_template("inicio.html", mensaje=mensaje)
 
 @app.route('/archivos_encontrados')
@@ -90,8 +79,7 @@ def archivos_encontrados():
     """ Route to display the files found in the provided URL """
     num_descargas = request.args.get("num_descargas")
     lista_archivo_id = request.args.getlist("solo_id")
-    db_path = 'actas.db'
-    conn = db.open_database(db_path)
+    conn = db.open_database()
     ids = []
     for id in lista_archivo_id:
         ids.append(int(id))
@@ -108,165 +96,99 @@ def archivos_encontrados():
 @app.route('/resultados')
 def resultados():
     """ Route to display the results from the consult """
-    """consulta = request.args.get("consulta", "").strip()
+    consulta = request.args.get("consulta", "").strip()
     resultados = []
-
-    if consulta:
-        db_path = "actas.db"
-        conn = db.open_database(db_path)
+    
+    if consulta:        
+        conn = db.open_database()
         try:
-            query = "SELECT * FROM PAGINAS"
-            rows = db.retrieve_data_with_query(conn, query)
-            resultados = buscar_documentos(consulta, rows)
+            # obtener resultados de busqueda
+            lista_paginas = db.obtener_paginas_dict(conn, "PAGINAS")
+            resultados = buscar_documentos(consulta, lista_paginas)
+            
+            # 
         finally:
             db.close_database(conn)
             
-    return render_template("resultados.html", consulta=consulta, resultados=resultados)"""
-    #db.close_database(conn)
-    return render_template("resultados.html")
+    return render_template("resultados.html", consulta=consulta, resultados=resultados)
 
-# MENU DE ARCHIVOS DISPONIBLES
 @app.route('/archivos_disponibles')
 def archivos_disponibles():
     """ Route to display the available files in the repository """
     mensaje = ""
-    db_path = 'actas.db'
-    conn = db.open_database(db_path)
+    conn = db.open_database()
     # numero de archivos
     query = """
     SELECT COUNT(archivo_id) AS num_archivos FROM ARCHIVO;
     """
-    num_archivos = db.retrieve_data_with_query(conn, query)
-    num_archivos = [0]['num_archivos']
+    resultados = db.retrieve_data_with_query(conn, query)
+    num_archivos = resultados[0]['num_archivos']
     
     if num_archivos == 0:
         mensaje = "No hay archivos registrados en el repositorio."
     else:
-        mensaje = f"{num_archivos} archivos disponibles en el repositorio."
         # archivo_detalles y autor
-        query = """
+        query_archivos = """
         SELECT
-            detalles.titulo,
+            archivo.texto_enlace,
             autor.nombre,
             detalles.fecha_publicacion
-        FROM ARCHIVO_DETALLES AS detalles
-        INNER JOIN ARCHIVO_AUTOR AS aa ON detalles.archivo_id = aa.archivo_id
-        INNER JOIN AUTOR AS autor ON aa.autor_id = autor.autor_id;
+        FROM ARCHIVO AS archivo
+        LEFT JOIN ARCHIVO_DETALLES AS detalles ON archivo.archivo_id = detalles.archivo_id;
         """    
-        todos_archivos = db.retrieve_data_with_query(conn, query)
+        todos_archivos = db.retrieve_data_with_query(conn, query_archivos)
+        
+        # contar archivos por año
+        query_archivos_anio = """
+        SELECT anio, COUNT(archivo_id) AS num_archivos
+        FROM ARCHIVO
+        GROUP BY anio;
+        """   
+        num_archivos_hist_anios = db.retrieve_data_with_query(conn, query_archivos_anio) 
+        
+        # numero de archivos por historial
+        query_historial = """
+        SELECT COUNT(archivo_id) AS num_archivos
+        FROM ARCHIVO
+        WHERE categoria = "HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023";
+        """    
+        archivos_historial = db.retrieve_data_with_query(conn, query_historial)
+    
+        # listar años de historial
+        query_historial_anios = """
+        SELECT DISTINCT anio
+        FROM ARCHIVO
+        WHERE categoria = 'HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023'
+        ORDER BY anio;
+        """   
+        archivos_hist_anios = db.retrieve_data_with_query(conn, query_historial_anios)       
+    
+        # numero de archivos por sesiones
+        query_sesiones = """
+        SELECT COUNT(archivo_id) AS num_archivos
+        FROM ARCHIVO
+        WHERE categoria = "ACUERDOS DE SESIONES DEL H. COLEGIO DE LA FACULTAD INTERDISCIPLINARÍA DE INGENIERÍA";
+        """    
+        archivos_sesiones = db.retrieve_data_with_query(conn, query_sesiones)
+        
+        # listar años de sesiones
+        query_sesiones_anios = """
+        SELECT DISTINCT anio
+        FROM ARCHIVO
+        WHERE categoria = 'ACUERDOS DE SESIONES DEL H. COLEGIO DE LA FACULTAD INTERDISCIPLINARÍA DE INGENIERÍA'
+        ORDER BY anio;
+        """   
+        archivos_ses_anios = db.retrieve_data_with_query(conn, query_sesiones_anios)      
+    
     db.close_database(conn)
     return render_template('archivos_disponibles.html', mensaje=mensaje, num_archivos=num_archivos, 
                            todos_archivos=todos_archivos)
-
-@app.route('/autores_disponibles')
-def autores_disponibles():
-    """ Route to display files by author """
-    mensaje = ""
-    db_path = 'actas.db'
-    conn = db.open_database(db_path)
-    # contar autores
-    query = """
-    SELECT COUNT(nombre) AS num_autores FROM AUTOR;
-    """
-    resultado = db.retrieve_data_with_query(conn, query)
-    num_autores = resultado[0]['num_autores']
-        
-    if num_autores == 0:
-        mensaje = "No hay autores registrados en el repositorio."
-    else:
-        mensaje = "Consulta los archivos elaborados por los autores registrados en el repositorio digital."
-        # listar autores
-        query_nombres = """
-        SELECT nombre AS nombre_autores FROM AUTOR;
-        """
-        nombre_autores = db.retrieve_data_with_query(conn, query_nombres)
-            
-        # archivo_detalles y autor
-        query_detalles = """
-        SELECT
-            detalles.titulo,
-            autor.nombre,
-            detalles.fecha_publicacion
-        FROM ARCHIVO_DETALLES AS detalles
-        INNER JOIN ARCHIVO_AUTOR AS aa ON detalles.archivo_id = aa.archivo_id
-        INNER JOIN AUTOR AS autor ON aa.autor_id = autor.autor_id;
-        """
-        todos_archivos = db.retrieve_data_with_query(conn, query_detalles)
-    
-        # contar numero de archivos por autor
-        query_archivos = """
-        SELECT autor.nombre, COUNT(DISTINCT aa.archivo_id) AS num_archivos
-        FROM AUTOR AS autor
-        INNER JOIN ARCHIVO_AUTOR AS aa ON autor.autor_id = aa.autor_id
-        GROUP BY autor.autor_id, autor.nombre;
-        """
-        archivos_autor = db.retrieve_data_with_query(conn, query_archivos)
-    
-    db.close_database(conn)
-    return render_template("autores_disponibles.html", mensaje=mensaje, num_autores=num_autores,
-                            nombre_autores=nombre_autores, todos_archivos=todos_archivos,
-                            archivos_autor=archivos_autor)
-
-@app.route('/anios_disponibles')
-def anios_disponibles():
-    """ Route to display files by year """
-    mensaje = ""
-    db_path = 'actas.db'
-    conn = db.open_database(db_path)
-    # contar años
-    query = """
-    SELECT COUNT(DISTINCT strftime('%Y', fecha_publicacion)) AS anios
-    FROM ARCHIVO_DETALLES
-    WHERE fecha_publicacion IS NOT NULL;
-    """
-    resultado = db.retrieve_data_with_query(conn, query)
-    anios = resultado[0]['anios']
-        
-    if anios == 0:
-        mensaje = "No hay archivos registrados en el repositorio."
-    else:
-        mensaje = "Consulta los archivos elaborados en una fecha especifica."
-        # listar autores
-        query_anios = """
-        SELECT DISTINCT strftime('%Y', fecha_publicacion) AS anio
-        FROM ARCHIVO_DETALLES
-        WHERE fecha_publicacion IS NOT NULL
-        ORDER BY anio;
-        """
-        lista_anios = db.retrieve_data_with_query(conn, query_anios)
-            
-        # archivo_detalles y autor
-        query_detalles = """
-        SELECT
-            detalles.titulo,
-            autor.nombre,
-            detalles.fecha_publicacion
-        FROM ARCHIVO_DETALLES AS detalles
-        INNER JOIN ARCHIVO_AUTOR AS aa ON detalles.archivo_id = aa.archivo_id
-        INNER JOIN AUTOR AS autor ON aa.autor_id = autor.autor_id;
-        """
-        todos_archivos = db.retrieve_data_with_query(conn, query_detalles)
-    
-        # contar numero de archivos por año
-        query_archivos_anio = """
-            SELECT strftime('%Y', fecha_publicacion) AS anio, 
-            COUNT(archivo_id) AS num_archivos
-            FROM ARCHIVO_DETALLES
-            WHERE fecha_publicacion IS NOT NULL
-            GROUP BY anio;
-        """
-        archivos_anio = db.retrieve_data_with_query(conn, query_archivos_anio)
-    db.close_database(conn)
-    return render_template("anios_disponibles.html", mensaje=mensaje, anios=anios,
-                            lista_anios=lista_anios, todos_archivos=todos_archivos,
-                            archivos_anio=archivos_anio)
 
 # Pagina individual del archivo
 @app.route('/detalles')
 def pdf_details():
     """ Route to display PDF details """
-    db_path = 'actas.db'
-    conn = db.open_database(db_path)
+    conn = db.open_database()
     # archivo_detalles y autor por el archivo_id
     query = """
         SELECT
@@ -296,9 +218,7 @@ def pdf_details():
 @app.route('/guardados')
 def guardados():
     """ Route to display the bookmarked files """
-    mensaje = ""
-    db_path = 'actas.db'
-    conn = db.open_database(db_path)
+    conn = db.open_database()
     # archivo_detalles y autor
     # contar guardados
     # contar numero de bookmarks por carpeta
@@ -309,8 +229,7 @@ def guardados():
 def descargas():
     """ Route to display the queued downloads """
     mensaje = ""
-    db_path = 'actas.db'
-    conn = db.open_database(db_path)
+    conn = db.open_database()
     # archivo_detalles y autor
     try:
         query = """

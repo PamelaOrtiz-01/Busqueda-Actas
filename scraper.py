@@ -1,3 +1,5 @@
+import re
+
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse, urlsplit, urlunsplit
@@ -66,7 +68,39 @@ def buscar_pdfs(url):
         soup = BeautifulSoup(respuesta.text, "html.parser")
         enlaces_pdf = []
         urls_encontradas = set()
+        historial = "HISTORIAL DE ACUERDOS DE SESIONES DEL H. CONSEJO DIVISIONAL DE INGENIERÍA 2000-2023"
+        sesiones = "ACUERDOS DE SESIONES DEL H. COLEGIO DE LA FACULTAD INTERDISCIPLINARÍA DE INGENIERÍA"
+        
+        lista_headers = []
+        header = soup.find("h1", class_="post-title feature-header-title")
 
+        nombre_header = ""
+
+        if header:
+            nombre_header = header.get_text(" ", strip=True)
+            lista_headers.append(nombre_header)
+
+        categoria = ""
+
+        if historial in nombre_header:
+            categoria = historial
+
+        elif sesiones in nombre_header:
+            categoria = sesiones
+
+        lista_anios = []
+
+        for header in lista_headers:
+            resultado = re.search(r'\b(?:20[0-2][0-9]|2030)\b', header)
+
+            if resultado:
+                lista_anios.append(resultado.group())
+
+        if lista_anios:
+            anio = lista_anios[-1]
+        else:
+            anio = ""
+                
         for enlace in soup.find_all("a", href=True):
 
             enlace_completo = urljoin(url, enlace["href"])
@@ -75,6 +109,8 @@ def buscar_pdfs(url):
 
             if ruta.endswith(".pdf") and enlace_completo not in urls_encontradas:
                 enlaces_pdf.append({
+                    "anio": anio, 
+                    "categoria": categoria,
                     "texto_enlace": enlace.get_text(" ", strip=True),
                     "url_encontrado": enlace_completo,
                 })
@@ -150,6 +186,8 @@ def descargar_pdfs(enlaces):
             hashes_existentes[hash_nuevo] = nombre
             
             pdf_descargado = {
+                "anio": documento['anio'],
+                "categoria": documento['categoria'],
                 "texto_enlace": documento['texto_enlace'],
                 "url_encontrado": enlace,
                 "ruta_local": ruta,
@@ -163,6 +201,7 @@ def descargar_pdfs(enlaces):
         except requests.RequestException as error:
             print("Error al descargar el documento:", error)
     return lista_datos
+    
 
 def main():
 
