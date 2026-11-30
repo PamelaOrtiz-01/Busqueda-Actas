@@ -19,8 +19,10 @@ Procedimiento para agregar nuevas URLs e incorporar nuevas actas:
 El procedimiento de indexación de documentos es sencillo, es simplemente pegar el link en el buscador de la página de inicio, seleccionar la opción de URL y dar click en buscar, posteriormente hay que esperar a que el buscador haga su trabajo y automáticamente se redirige a la pestaña de archivos encontrados donde se muestran los pdfs que se añadieron al repositorio en esa consulta.
 
 Instrucciones para descargar, indexar, actualizar y buscar documentos:
+Ya está automatizada la parte de las descargas, la indexación de la información a la base de datos.
 
 Explicación del almacenamiento y del control de archivos descargados:
+Nuestra base de datos consiste de las tablas URL, ARCHIVO, ARCHIVO_DETALLES y PAGINAS. Utilizamos identificadores únicos para el manejo de la información y la integridad de la base de datos. En el URL se almacena el link original de donde proviene la consulta y no se permiten copias. ARCHIVO guarda toda la información de los pdfs, como la ruta, el hash, el url donde se encontró, el titulo del enlace, etc. En ARCHIVO_DETALLES se almacena la fecha del archivo, extraída desde el texto. PAGINAS separa el texto y almacena el número de pagina, el texto original y normalizado de cada archivo.
 
 Descripción del criterio de similitud y ordenamiento:
 
