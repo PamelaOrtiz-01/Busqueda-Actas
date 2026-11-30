@@ -86,11 +86,10 @@ def buscar_pdfs(url):
         print("Error al consultar la pagina:", error)
         return []
 
-def descargar_pdfs(enlaces, url):
+def descargar_pdfs(enlaces):
     os.makedirs(CARPETA_PDF, exist_ok=True)
     hashes_existentes = {}
-    url_normalizado = normalizar_url(url)
-    lista_datos = {"url_pegado": url, "url_normalizado":url_normalizado, "pdfs":[]}
+    lista_datos = []
     for nombre_archivo in os.listdir(CARPETA_PDF):
 
         ruta = os.path.join(CARPETA_PDF, nombre_archivo)
@@ -157,7 +156,7 @@ def descargar_pdfs(enlaces, url):
                 "hash_sha256": hash_nuevo  
             }
             
-            lista_datos["pdfs"].append(pdf_descargado)
+            lista_datos.append(pdf_descargado)
 
             print("PDF descargado correctamente:", nombre)
 

@@ -131,51 +131,74 @@ def close_database(conexion):
     if conexion:
         conexion.close()
 
+def create_insert_statement(table_name: str, data: dict) -> str:
+    """ Create an SQL INSERT statement for the given table and data """
+    columns = ', '.join(data.keys())
+    placeholders = ', '.join(['?'] * len(data))
+    sql = f"INSERT INTO {table_name} ({columns}) VALUES ({placeholders})"
+    return sql
 
-def normalizar_url(url):
-    """Normaliza una URL para evitar registros duplicados."""
+def insert_data(conn, table_name: str, data: dict):
+    """ Insert data into the specified table """
+    try:
+        sql = create_insert_statement(table_name, data)
+        cur = conn.cursor()
+        cur.execute(sql, tuple(data.values()))
+        conn.commit()
+        return cur.lastrowid
+    except sqlite3.Error as e:
+        print(f"Error inserting data into {table_name}: {e}")
+    except Exception as e:
+        print(f"Unexpected error: {e}")
 
-    if not url:
-        raise ValueError("La URL no puede estar vacía.")
+def retrieve_data(conn, table_name: str) -> list:
+    """ Retrieve all data from the specified table """
+    cur = conn.cursor()
+    cur.execute(f"SELECT * FROM {table_name}")
+    rows = cur.fetchall()
+    return rows
 
-    url = url.strip()
-    partes = urlsplit(url)
+def retrieve_data_with_query(conn, query: str) -> list:
+    """ Retrieve data from the database using a custom SQL query
+    Returns a list of dictionaries, where each dictionary represents a row in the result set.
+    """
+    cur = conn.cursor()
+    cur.execute(query)
+    fields = [description[0] for description in cur.description]
+    rows = [dict(zip(fields, row)) for row in cur.fetchall()]
+    return rows
 
-    return urlunsplit((
-        partes.scheme.lower(),
-        partes.netloc.lower(),
-        partes.path.rstrip("/"),
-        partes.query,
-        ""
-    ))
-
-
-def insertar_url(conexion, url):
-    """Registra una URL y devuelve su identificador."""
-
-    normalizada = normalizar_url(url)
-
-    conexion.execute("""
-        INSERT OR IGNORE INTO URL (
-            fecha_registro,
-            url_pegado,
-            url_normalizada
-        )
-        VALUES (?, ?, ?)
-    """, (
-        date.today().isoformat(),
-        url,
-        normalizada
-    ))
-
-    resultado = conexion.execute("""
-        SELECT url_id
+def get_url_id(conn, fecha, url_pegado, url_normalizado):
+    cur = conn.cursor()
+    query = """
+        SELECT url_id 
         FROM URL
-        WHERE url_normalizada = ?
-    """, (normalizada,)).fetchone()
+        WHERE fecha_registro = ?
+        AND url_pegado = ?
+        AND url_normalizado = ?
+    """
+    cur.execute(query, (fecha, url_pegado, url_normalizado))
+    resultado = cur.fetchone()
+    if resultado:
+        return resultado[0]
+    return None    
 
-    return resultado["url_id"]
+def guardar_archivos(conn, url_id, lista_datos:list):
+    lista_archivos_id = []
+    for dict in lista_datos:
+        dict["url_id"] = url_id
+        archivo_id = insert_data(conn, "ARCHIVO", dict)
+        
+        if archivo_id is not None:
+            lista_archivos_id.append(archivo_id)
+            
+    return lista_archivos_id
+    
 
+
+        
+
+        
 
 def obtener_urls(conexion):
     """Obtiene todas las URL registradas."""

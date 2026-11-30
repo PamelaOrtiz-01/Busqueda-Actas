@@ -1,9 +1,7 @@
 
 import os
 import re
-
 from PyPDF2 import PdfReader
-
 from pdf_text_extract import extract_text_from_pdf
 
 CARPETA_PDF = "pdfs"

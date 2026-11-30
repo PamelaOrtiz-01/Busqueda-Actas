@@ -1,15 +1,17 @@
-import datetime
 import os
-
+import datetime
 from flask import Flask, redirect, render_template, render_template_string, request, session, url_for
 from buscador import cargar_indice, buscar_documentos
-from scraper import buscar_pdfs, descargar_pdfs
+from scraper import buscar_pdfs, descargar_pdfs, normalizar_url
+from indexador import buscar_datos
 import actas_sqlite as db
 
 app = Flask(__name__)
 
 @app.route("/", methods=["GET", "POST"])
 def inicio():
+    db_path = 'actas.db'
+    conn = db.open_database(db_path)
     mensaje = ""
     if request.method == "POST":
         opcion = request.form.get("opcion")
@@ -26,14 +28,52 @@ def inicio():
                 print("URL recibida por app.py:", consulta)
                 enlaces = buscar_pdfs(consulta)
                 if enlaces:
-                    descargar_pdfs(enlaces)
-                    mensaje = f"{len(enlaces)} enlaces encontrados."
+                    num_resultados = len(enlaces)
+                    pdfs_descargados = descargar_pdfs(enlaces)
+                    num_descargas = len(pdfs_descargados)
+                    num_existentes = num_resultados - num_descargas
+                    return num_descargas
                 else:
-                    mensaje = "No se encontraron archivos PDF en la URL."
+                    mensaje = "No se encontraron archivos PDF en la URL proporcionada."
+                    
+                if num_descargas>=1:
+                    url_normalizado = normalizar_url(consulta)
+                    
+                    # Insertar los registros en las tablas URL y ARCHIVO
+                    fecha = datetime.datetime.now().isoformat(timespec="seconds")
+                    datos_url = {"fecha_registro": fecha,
+                             "url_pegado": consulta,
+                             "url_normalizado": url_normalizado}
+                                        
+                    url_id = db.insert_data(conn, "URL", datos_url)
+                    db.guardar_archivos(conn, url_id, pdfs_descargados)
+                    
+                    # Extraer el texto de las paginas de cada archivo
+                    
+                    # Usar el extractor para los textos para sacar los datos adicionales
+                    
+                    lista_datos = buscar_datos
+                
+                return redirect(url_for("resultados", consulta=consulta, url_normalizado=url_normalizado, 
+                                         pdfs_descargados=pdfs_descargados, num_descargas=num_descargas))
             except Exception as e:
                 mensaje = f"Error durante la búsqueda: {e}"
 
-    return render_template("inicio.html",mensaje=mensaje)
+    return render_template("inicio.html", mensaje=mensaje, num_resultados=num_resultados, num_existentes=num_existentes)
+
+@app.route('/archivos_encontrados')
+def archivos_encontrados():
+    """ Route to display the files found in the provided URL """
+    consulta = request.args.get("consulta")
+    pdfs_descargados = request.args.get("pdfs_descargados")
+    num_resultados = request.args.get("num_resultados")
+    db_path = 'actas.db'
+    conn = db.open_database(db_path)
+    
+    
+    
+    
+    return render_template("archivos_encontrados.html")
     
 @app.route('/resultados')
 def resultados():
