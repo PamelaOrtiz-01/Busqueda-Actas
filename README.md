@@ -2,7 +2,9 @@
 Proyecto final de la clase de Desarrollo de Sistemas IV: Sistema de recopilación y búsqueda de actas en PDF
 
 Integrantes:
+
 Montoya Ramírez Fátima Priscila 
+
 Ortíz Navarro Pamela Lizeth
 
 Descripción del sistema:
@@ -86,14 +88,15 @@ Esto permite que el buscador sea flexible y no dependa únicamente de que el usu
 
 Limitaciones conocidas y extras implementados:
 
- Limitaciones conocidas
+Limitaciones conocidas
 
-- Algunos PDF escaneados no permiten extraer texto.
+-  Algunos PDF escaneados no permiten extraer texto.
 - La extracción depende de la calidad del documento.
 - Algunas páginas pueden bloquear las descargas.
 - Los resultados dependen de los documentos registrados.
 - La similitud no reconoce el significado de las palabras.
 
+ 
 Extras implementados
 
 - Búsqueda con errores ortográficos usando Levenshtein.
@@ -105,9 +108,9 @@ Extras implementados
 
 En realidad las limitaciones del programa son oportunidades de mejora. Al realizar la aplicación nos dimos cuenta de que si esto fuera un proyecto real, nos gustaría implementar lo siguiente:
 
-* Poder poner varios links: nuestro programa no lo hace porque se tarda un poco en extraer los pdfs. La solución sería agilizar el proceso de descarga y comprobación de los archivos para que sea mas rápido.
-* Este punto es muy importante: Pasar por un filtro de antivirus los pdf antes de descargarlos para no comprometer la base de datos, ni nuestros equipos.
-* Comprobar licencias antes de descargar los archivos: esto es en caso de que se pueda añadir cualquier archivo, no solo los de la facultad.
-* Almacenar fuentes alternas: cmo nuestro programa ya detecta si un url tiene el pdf que está en nuestro repositorio, podríamos almacenar al menos 5 links para usarlos en caso de que nuestra fuente principal deje de funcionar.
-* Espacio para comentarios: un espacio donde los estudiantes puedan comentar en caso de que un archivo falle o esté comprometido de alguna manera.
-* Por último: sería una ventaja para los alumnos que el repositorio también almacenara software.
+- Poder poner varios links: nuestro programa no lo hace porque se tarda un poco en extraer los        pdfs. La solución sería agilizar el proceso de descarga y comprobación de los archivos para que     sea mas rápido.
+-  Este punto es muy importante: Pasar por un filtro de antivirus los pdf antes de descargarlos         para no comprometer la base de datos, ni nuestros equipos.
+-  Comprobar licencias antes de descargar los archivos: esto es en caso de que se pueda añadir         cualquier archivo, no solo los de la facultad.
+-  Almacenar fuentes alternas: cmo nuestro programa ya detecta si un url tiene el pdf que está en      nuestro repositorio, podríamos almacenar al menos 5 links para usarlos en caso de que nuestra       fuente principal deje de funcionar.
+-  Espacio para comentarios: un espacio donde los estudiantes puedan comentar en caso de que un         archivo falle o esté comprometido de alguna manera.
+-   Por último: sería una ventaja para los alumnos que el repositorio también almacenara software.
